@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
       - name: meshmonitor
-        image: ghcr.io/yeraze/meshmonitor:4.16.1
+        image: ghcr.io/yeraze/meshmonitor:4.18.1
         imagePullPolicy: IfNotPresent
         ports:
         - name: http
