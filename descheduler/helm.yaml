@@ -38,6 +38,9 @@ spec:
         cpu: 10m
         memory: 64Mi
     deschedulerPolicy:
+      maxNoOfPodsToEvictPerNode: 2
+      maxNoOfPodsToEvictPerNamespace: 2
+      maxNoOfPodsToEvictTotal: 3
       profiles:
         - name: default
           pluginConfig:
@@ -48,21 +51,18 @@ spec:
                 podProtections:
                   extraEnabled:
                     - PodsWithPVC
-                    - PodsWithoutPDB
             - name: RemoveDuplicates
             - name: RemovePodsViolatingTopologySpreadConstraint
             - name: LowNodeUtilization
               args:
-                # thresholds = no subutilizado; targetThresholds = no sobrecarregado.
-                # So despeja de no acima do target para no abaixo do threshold.
                 thresholds:
-                  cpu: 30
-                  memory: 40
-                  pods: 30
-                targetThresholds:
                   cpu: 70
-                  memory: 80
-                  pods: 85
+                  memory: 75
+                  pods: 92
+                targetThresholds:
+                  cpu: 80
+                  memory: 85
+                  pods: 95
           plugins:
             balance:
               enabled:
