@@ -4,7 +4,11 @@ metadata:
   name: stale-endpointslice-sweeper
   namespace: cluster-maintenance
 spec:
-  # O sintoma dura até alguém olhar; dois minutos é barato (uma listagem).
+  # SUSPENSO: durante um apagão da API *toda* slice parece resíduo (o controller
+  # também está parado), e apagar em massa tira os endpoints de serviços que
+  # estão saudáveis — testado em 05/dez e apagou as do Forgejo e do immich. O
+  # desenho precisa ser reportar em vez de apagar. Não religar sem refazer.
+  suspend: true
   schedule: "*/2 * * * *"
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 120
