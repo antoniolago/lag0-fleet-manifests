@@ -12,10 +12,31 @@ data:
     # O Service fica devolvendo 503 "no healthy upstream" com o pod saudável.
     # Apagar a slice faz o controller reconstruí-la a partir do estado real.
     set -eu
-    # Roda como 65534: kubectl precisa de HOME gravável, e KUBECONFIG apontando
-    # para o home do root o faz cair em localhost:8080 em vez do in-cluster.
+    # Roda como 65534 e roda dentro de um Job: nada de depender da descoberta
+    # automática de configuração — aponta explicitamente para o token do SA.
     export HOME=/tmp
-    unset KUBECONFIG
+    SA=/var/run/secrets/kubernetes.io/serviceaccount
+    KC=/tmp/kubeconfig
+    cat > "$KC" <<EOF
+    apiVersion: v1
+    kind: Config
+    clusters:
+      - name: incluster
+        cluster:
+          server: https://${KUBERNETES_SERVICE_HOST}:${KUBERNETES_SERVICE_PORT}
+          certificate-authority: $SA/ca.crt
+    users:
+      - name: runner
+        user:
+          tokenFile: $SA/token
+    contexts:
+      - name: c
+        context:
+          cluster: incluster
+          user: runner
+    current-context: c
+    EOF
+    export KUBECONFIG="$KC"
     K="kubectl --request-timeout=20s"
 
     now=$(date +%s)
