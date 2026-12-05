@@ -25,13 +25,35 @@ spec:
             runAsGroup: 65534
             seccompProfile:
               type: RuntimeDefault
-          containers:
-            - name: sweep
+          # A imagem oficial do kubectl é distroless (sem /bin/sh), então o
+          # binário é copiado para um emptyDir e executado a partir do alpine.
+          initContainers:
+            - name: fetch-kubectl
               image: registry.k8s.io/kubectl:v1.36.0
-              command: ["/bin/sh", "/scripts/sweep.sh"]
+              command: ["cp", "/bin/kubectl", "/work/bin/kubectl"]
               securityContext:
                 allowPrivilegeEscalation: false
-                readOnlyRootFilesystem: false
+                runAsUser: 0
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: work
+                  mountPath: /work/bin
+          containers:
+            - name: sweep
+              image: docker.io/library/alpine:3.22
+              command: ["/bin/sh", "/scripts/sweep.sh"]
+              env:
+                - name: PATH
+                  value: "/work/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+              securityContext:
+                allowPrivilegeEscalation: false
                 capabilities:
                   drop: ["ALL"]
               resources:
@@ -44,8 +66,12 @@ spec:
                 - name: script
                   mountPath: /scripts
                   readOnly: true
+                - name: work
+                  mountPath: /work
           volumes:
             - name: script
               configMap:
                 name: stale-endpointslice-sweeper
                 defaultMode: 0555
+            - name: work
+              emptyDir: {}
