@@ -22,7 +22,8 @@ data:
     pairs=/tmp/pairs-$$
     # Também serve de teste de vida da API: se ela não responde, sai calado — é
     # exatamente o momento em que nada pode ser feito.
-    if ! err=$($K get endpointslice -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"|"}{.metadata.name}{"|"}{range .endpoints[*]}{.conditions.ready}{":"}{.targetRef.name}{","}{end}{"\n"}{end}' > "$pairs" 2>&1); then
+    # ordem do redirect importa: stderr vai para a variável, stdout para o arquivo
+    if ! err=$($K get endpointslice -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"|"}{.metadata.name}{"|"}{range .endpoints[*]}{.conditions.ready}{":"}{.targetRef.name}{","}{end}{"\n"}{end}' 2>&1 >"$pairs"); then
       echo "api not reachable, skipping: $err"
       exit 0
     fi
