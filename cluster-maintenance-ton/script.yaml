@@ -12,9 +12,11 @@ data:
     # O Service fica devolvendo 503 "no healthy upstream" com o pod saudável.
     # Apagar a slice faz o controller reconstruí-la a partir do estado real.
     set -eu
-    # Roda como 65534: kubectl precisa de um HOME gravável para o cache.
+    # Roda como 65534: kubectl precisa de HOME gravável, e KUBECONFIG apontando
+    # para o home do root o faz cair em localhost:8080 em vez do in-cluster.
     export HOME=/tmp
-    K="kubectl --request-timeout=20s --cache-dir=/tmp/kube-cache"
+    unset KUBECONFIG
+    K="kubectl --request-timeout=20s"
 
     now=$(date +%s)
     pairs=/tmp/pairs-$$
