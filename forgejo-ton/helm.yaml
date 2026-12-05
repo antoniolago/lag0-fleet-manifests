@@ -28,6 +28,14 @@ spec:
     kind: OCIRepository
     name: forgejo
   values:
+    nodeSelector:
+      kubernetes.io/hostname: ton-cluster-k8s-worker-2
+    resources:
+      requests:
+        cpu: 500m
+        memory: 512Mi
+      limits:
+        memory: 2Gi
     ingress:
       enabled: false
     service:
@@ -35,6 +43,13 @@ spec:
         type: ClusterIP
         port: 3000
     gitea:
+      readinessProbe:
+        timeoutSeconds: 10
+        periodSeconds: 15
+        failureThreshold: 4
+      livenessProbe:
+        timeoutSeconds: 5
+        periodSeconds: 20
       config:
         actions:
           ENABLED: true
@@ -42,7 +57,7 @@ spec:
         service:
           ENABLE_INTERNAL_SIGNIN: false
           DISABLE_REGISTRATION: true
-        server: 
+        server:
           ROOT_URL: "https://git.lag0.com.br"
           SSH_DOMAIN: git.lag0.com.br
           DOMAIN: git.lag0.com.br
@@ -57,7 +72,7 @@ spec:
         email: 'git@lag0.com.br'
         passwordMode: keepUpdated
     # gitea:
-    #     oauth: 
+    #     oauth:
     #       - name: 'Lag0Id'
     #         provider: 'Lag0Id'
     #         # key: 'Lag0Id'
