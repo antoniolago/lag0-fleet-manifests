@@ -12,14 +12,16 @@ data:
     # O Service fica devolvendo 503 "no healthy upstream" com o pod saudável.
     # Apagar a slice faz o controller reconstruí-la a partir do estado real.
     set -eu
-    K="kubectl --request-timeout=20s"
+    # Roda como 65534: kubectl precisa de um HOME gravável para o cache.
+    export HOME=/tmp
+    K="kubectl --request-timeout=20s --cache-dir=/tmp/kube-cache"
 
     now=$(date +%s)
     pairs=/tmp/pairs-$$
     # Também serve de teste de vida da API: se ela não responde, sai calado — é
     # exatamente o momento em que nada pode ser feito.
-    if ! $K get endpointslice -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"|"}{.metadata.name}{"|"}{range .endpoints[*]}{.conditions.ready}{":"}{.targetRef.name}{","}{end}{"\n"}{end}' > "$pairs" 2>/dev/null; then
-      echo "api not reachable, skipping"
+    if ! err=$($K get endpointslice -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"|"}{.metadata.name}{"|"}{range .endpoints[*]}{.conditions.ready}{":"}{.targetRef.name}{","}{end}{"\n"}{end}' > "$pairs" 2>&1); then
+      echo "api not reachable, skipping: $err"
       exit 0
     fi
 
