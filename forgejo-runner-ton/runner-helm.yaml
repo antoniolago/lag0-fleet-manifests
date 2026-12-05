@@ -57,6 +57,12 @@ spec:
         limits:
           memory: 6Gi
 
+    # The wrenix chart (0.7.6, the newest) pins act_runner 12.7.3 as its
+    # appVersion; the 12.x line is at 12.13.3. Pin the newer patch releases here
+    # instead of waiting for the chart — same major, verified by running a job.
+    image:
+      tag: "12.13.3"
+
     # image:
     #   # -- image registry (could be overwritten by global.image.registry)
     #   registry: code.forgejo.org
