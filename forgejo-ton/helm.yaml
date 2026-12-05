@@ -7,7 +7,10 @@ spec:
   interval: 12h
   url: oci://code.forgejo.org/forgejo-helm/forgejo
   ref:
-    semver: "15.0.4"
+    # Chart version is NOT the Forgejo version. 17.3.3 ships appVersion
+    # 15.0.12 — the newest Forgejo the chart carries (the 17.x Forgejo line has
+    # no chart release yet; use an image.tag override if you need it).
+    semver: "17.3.3"
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
