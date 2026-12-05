@@ -1,0 +1,54 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: stale-endpointslice-sweeper
+  namespace: cluster-maintenance
+data:
+  sweep.sh: |
+    #!/bin/sh
+    # Um EndpointSlice que diz "não pronto" para um pod que está Ready há mais de
+    # um minuto é resíduo: o endpoint controller perdeu a atualização (acontece
+    # quando o kube-apiserver é morto no meio da escrita — OOM nos control planes).
+    # O Service fica devolvendo 503 "no healthy upstream" com o pod saudável.
+    # Apagar a slice faz o controller reconstruí-la a partir do estado real.
+    set -eu
+    K="kubectl --request-timeout=20s"
+
+    # Durante um apagão da API não há nada a fazer além de sair calado.
+    if ! $K get --raw /readyz >/dev/null 2>&1; then
+      echo "api not ready, skipping"
+      exit 0
+    fi
+
+    now=$(date +%s)
+    pairs=/tmp/pairs-$$
+    traps=0
+
+    $K get endpointslice -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"|"}{.metadata.name}{"|"}{range .endpoints[*]}{.conditions.ready}{":"}{.targetRef.name}{","}{end}{"\n"}{end}' > "$pairs" || {
+      echo "cannot list endpoint slices"; exit 0; }
+
+    while IFS='|' read -r ns slice eps; do
+      [ -n "${eps:-}" ] || continue
+      # há endpoint pronto nesta slice: nada de errado com ela
+      case "$eps" in *"true:"*) continue ;; esac
+
+      printf '%s' "$eps" | tr ',' '\n' | while IFS=':' read -r ready pod; do
+        [ -n "${pod:-}" ] || continue
+        status=$($K -n "$ns" get pod "$pod" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null) || continue
+        [ "$status" = "True" ] || continue
+
+        since=$($K -n "$ns" get pod "$pod" -o jsonpath='{.status.conditions[?(@.type=="Ready")].lastTransitionTime}' 2>/dev/null)
+        ts=$(date -d "$since" +%s 2>/dev/null || echo 0)
+        # transição em andamento: deixa o controller terminar
+        if [ "$ts" -gt 0 ] && [ $((now - ts)) -lt 60 ]; then
+          continue
+        fi
+
+        echo "stale endpointslice: $ns/$slice -> pod $pod Ready há $((now - ts))s"
+        $K -n "$ns" delete endpointslice "$slice" --wait=false && echo "  removed, controller will rebuild it"
+        break
+      done
+    done < "$pairs"
+
+    rm -f "$pairs"
+    echo "sweep finished"
