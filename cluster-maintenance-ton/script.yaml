@@ -9,11 +9,15 @@ data:
     # Um EndpointSlice que diz "não pronto" para um pod que está Ready há mais de
     # um minuto é resíduo: o endpoint controller perdeu a atualização (acontece
     # quando o kube-apiserver é morto no meio da escrita — OOM nos control planes).
-    # O Service fica devolvendo 503 "no healthy upstream" com o pod saudável.
-    # Apagar a slice faz o controller reconstruí-la a partir do estado real.
+    # O Service devolve 503 "no healthy upstream" com o pod saudável, e só sai
+    # disso se a slice for apagada para o controller reconstruí-la.
+    #
+    # Nem todo ready=false é resíduo: existe mismatch permanente (Service que
+    # aponta para uma porta que o pod não expõe, por exemplo) e a slice recriada
+    # volta igual. Por isso o estado guarda o que já foi varrido: a mesma slice
+    # não é apagada duas vezes em 30 minutos — ela passa a ser REPORTADA.
     set -eu
-    # Roda como 65534 e roda dentro de um Job: nada de depender da descoberta
-    # automática de configuração — aponta explicitamente para o token do SA.
+
     export HOME=/tmp
     SA=/var/run/secrets/kubernetes.io/serviceaccount
     KC=/tmp/kubeconfig
@@ -37,20 +41,40 @@ data:
     current-context: c
     EOF
     export KUBECONFIG="$KC"
+
     K="kubectl --request-timeout=20s"
+    NS_STATE=cluster-maintenance
+    STATE_CM=sweep-state
+    COOLDOWN=1800
 
     now=$(date +%s)
     pairs=/tmp/pairs-$$
-    # Também serve de teste de vida da API: se ela não responde, sai calado — é
-    # exatamente o momento em que nada pode ser feito.
-    # ordem do redirect importa: stderr vai para a variável, stdout para o arquivo
-    if ! err=$($K get endpointslice -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"|"}{.metadata.name}{"|"}{range .endpoints[*]}{.conditions.ready}{":"}{.targetRef.name}{","}{end}{"\n"}{end}' 2>&1 >"$pairs"); then
-      echo "api not reachable, skipping: $err"
+    state=/tmp/state-$$
+    : > "$state"
+
+    # Estado anterior: uma linha por slice já varrida, "chave|epoch".
+    if $K -n "$NS_STATE" get configmap "$STATE_CM" -o jsonpath='{.data.stale}' > /tmp/prev-$$ 2>/dev/null; then
+      while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        ts=${line##*|}
+        case "$ts" in ''|*[!0-9]*) continue ;; esac
+        [ $((now - ts)) -lt 86400 ] && printf '%s\n' "$line" >> "$state"
+      done < /tmp/prev-$$
+    fi
+    rm -f /tmp/prev-$$ || true
+
+    # A listagem também é o teste de vida da API: se ela não responde, sai calado
+    # — é exatamente o momento em que nada pode ser feito.
+    # Ordem do redirect importa: stderr vai para a variável, stdout para o arquivo.
+    if ! e=$($K get endpointslice -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"|"}{.metadata.name}{"|"}{.metadata.labels.endpointslice\.kubernetes\.io/managed-by}{"|"}{range .endpoints[*]}{.conditions.ready}{":"}{.targetRef.name}{","}{end}{"\n"}{end}' 2>&1 >"$pairs"); then
+      echo "api not reachable, skipping: $e"
       exit 0
     fi
 
-    while IFS='|' read -r ns slice eps; do
+    while IFS='|' read -r ns slice managed eps; do
       [ -n "${eps:-}" ] || continue
+      # slices espelhadas de objetos Endpoints manuais não são nossas
+      case "${managed:-}" in *mirror*) continue ;; esac
       # há endpoint pronto nesta slice: nada de errado com ela
       case "$eps" in *"true:"*) continue ;; esac
 
@@ -66,11 +90,28 @@ data:
           continue
         fi
 
-        echo "stale endpointslice: $ns/$slice -> pod $pod Ready há $((now - ts))s"
-        $K -n "$ns" delete endpointslice "$slice" --wait=false && echo "  removed, controller will rebuild it"
+        key="$ns/$slice"
+        last=$(grep -F "$key|" "$state" 2>/dev/null | tail -1 | cut -d'|' -f2 || true)
+        case "${last:-}" in ''|*[!0-9]*) last=0 ;; esac
+        if [ "$last" -gt 0 ] && [ $((now - last)) -lt $COOLDOWN ]; then
+          echo "persistent mismatch, não é resíduo (varrido há $((now - last))s): $key -> pod $pod"
+          break
+        fi
+
+        echo "stale endpointslice: $key -> pod $pod Ready há $((now - ts))s"
+        if $K -n "$ns" delete endpointslice "$slice" --wait=false; then
+          echo "  removed, controller rebuilds it from the real state"
+          grep -vF "$key|" "$state" > /tmp/state.new 2>/dev/null || true
+          mv /tmp/state.new "$state"
+          printf '%s|%s\n' "$key" "$now" >> "$state"
+        fi
         break
       done
     done < "$pairs"
 
-    rm -f "$pairs"
+    if ! $K -n "$NS_STATE" create configmap "$STATE_CM" --from-file=stale="$state" --dry-run=client -o yaml 2>/dev/null | $K apply -f - >/dev/null 2>&1; then
+      echo "warning: could not persist sweep state"
+    fi
+
+    rm -f "$pairs" "$state"
     echo "sweep finished"
