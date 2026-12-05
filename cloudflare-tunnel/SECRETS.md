@@ -71,3 +71,38 @@ holding the old secret, including an attacker's. Expect a few seconds of downtim
   (`BackoffLimitExceeded`, last run 2026-09-01). It also needs the missing
   `rotation/rotation-global-key` secret.
 * Keep this directory free of any `credentials.json`, token or key.
+
+## The live config is the dashboard/API one — and order matters
+
+`config_src` of `nb-mgmt` is `cloudflare`: the connectors download their ingress from Cloudflare and
+**ignore** `configmap.yaml` in this directory. Editing the ConfigMap and reconciling changes nothing on
+the wire; treat it as a mirror of the live config. Changes go through
+`PUT /accounts/<acc>/cfd_tunnel/<id>/configurations` (token needs `Cloudflare Tunnel: Edit`), and the
+connectors pick it up in seconds — a Deployment restart is not needed, but the ConfigMap volume in the
+pod is stale until the pod is recreated, which is why the file and the live config drift silently.
+
+**Routes are matched in order, first match wins.** The dashboard appends a new route *after*
+`*.lag0.com.br`, so any host added there never matches: requests fall through to the wildcard, reach
+`istio-gateway`, and the host answers `404` while the tunnel looks healthy. It cost an afternoon to
+see it because both the edge and the istio gateway return `404` with `Server: cloudflare` (cloudflared
+rewrites the header), so the response alone cannot tell you which hop answered. Keep specific hostnames
+above the wildcard:
+
+```yaml
+ingress:
+  - hostname: "nb.lag0.com.br"      # tcp
+  - hostname: "netbird.lag0.com.br" # tcp
+  - hostname: "backup.lag0.com.br"  # http
+  - hostname: "s3.lag0.com.br"      # http
+  - hostname: "git-ssh.lag0.com.br" # ssh://forgejo-release-ssh.forgejo.svc.cluster.local:22
+  - hostname: "*.lag0.com.br"       # http://istio-gateway...
+  - service: http_status:404
+```
+
+Forgejo SSH uses the last route: `git-ssh.lag0.com.br` is a proxied CNAME to `cf.lag0.com.br` and
+clients reach it with `cloudflared access ssh --hostname git-ssh.lag0.com.br` in `ProxyCommand`
+(`~/.ssh/config` maps `git.lag0.com.br` to it, so the clone URLs Forgejo prints keep working). No
+Access application is required for this route; SSH auth stays with the Forgejo key. Quick check that
+the route is really the one answering: `ssh -T git@git-ssh.lag0.com.br` must print
+`Hi there, <user>! You've successfully authenticated`; a `websocket: bad handshake` means the request
+matched the wildcard instead.

@@ -11,7 +11,7 @@ data:
       - hostname: "netbird.lag0.com.br"
         service: tcp://netbird-management.netbird.svc.cluster.local:80
       - hostname: "nb.lag0.com.br"
-        service: http://netbird-management.netbird.svc.cluster.local:80
+        service: tcp://netbird-management.netbird.svc.cluster.local:80
       - hostname: "backup.lag0.com.br"
         service: http://rustfs.rustfs.svc.cluster.local:9000
       - hostname: "s3.lag0.com.br"
