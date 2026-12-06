@@ -17,6 +17,15 @@ spec:
       labels:
         app: mail-gw
     spec:
+      # worker-2 (Ubuntu) nao tem /dev/net/tun; so os workers Talos tem.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [ton-cluster-k8s-worker-0, ton-cluster-k8s-worker-1]
       containers:
         # peer NetBird: da ao pod rota direta ate o Stalwart da OCI (Sao Paulo).
         # O bulwark sai por aqui em vez de ir casa -> Amsterda -> Sao Paulo.
