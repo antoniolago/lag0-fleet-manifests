@@ -1,0 +1,112 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tibia-idle
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tibia-idle-data
+  namespace: tibia-idle
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tibia-idle
+  namespace: tibia-idle
+  labels:
+    app: tibia-idle
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: tibia-idle
+  template:
+    metadata:
+      labels:
+        app: tibia-idle
+    spec:
+      # Secret "tibia-idle-registry" criado fora do git (kubectl create secret docker-registry),
+      # pois este repositório é PÚBLICO. Ver tibia-idle-ton/README.md.
+      imagePullSecrets:
+        - name: tibia-idle-registry
+      containers:
+        - name: server
+          image: git.lag0.com.br/antoniolago/tibia-idle:0.1.0
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: TIBIA_DB
+              value: /data/tibia.sqlite3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: tibia-idle-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tibia-idle
+  namespace: tibia-idle
+  labels:
+    app: tibia-idle
+spec:
+  selector:
+    app: tibia-idle
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: tibia-idle
+  namespace: tibia-idle
+spec:
+  hosts:
+    - tibia.lag0.com.br
+  gateways:
+    - istio-system/lag0-gateway
+  http:
+    - match:
+        - uri:
+            prefix: /
+      route:
+        - destination:
+            host: tibia-idle
+            port:
+              number: 8000
+      timeout: 120s
