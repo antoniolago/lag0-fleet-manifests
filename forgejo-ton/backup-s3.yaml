@@ -67,6 +67,13 @@ spec:
       template:
         spec:
           restartPolicy: Never
+          # musl (s3cmd/alpine) nao cai para a busca absoluta quando um search domain
+          # nao responde: com ndots:5 o "lag0.com.br" do resolv.conf fazia o s3cmd
+          # falhar com "Name has no usable address". ndots:1 resolve o FQDN primeiro.
+          dnsConfig:
+            options:
+              - name: ndots
+                value: "1"
           securityContext:
             seccompProfile:
               type: RuntimeDefault
@@ -181,6 +188,13 @@ spec:
       template:
         spec:
           restartPolicy: Never
+          # musl (s3cmd/alpine) nao cai para a busca absoluta quando um search domain
+          # nao responde: com ndots:5 o "lag0.com.br" do resolv.conf fazia o s3cmd
+          # falhar com "Name has no usable address". ndots:1 resolve o FQDN primeiro.
+          dnsConfig:
+            options:
+              - name: ndots
+                value: "1"
           securityContext:
             seccompProfile:
               type: RuntimeDefault
