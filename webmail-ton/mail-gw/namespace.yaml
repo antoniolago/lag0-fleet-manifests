@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mail-gw
+  labels:
+    # o unico peer NetBird do cluster que fala com o Stalwart da OCI precisa de
+    # /dev/net/tun + privileged; por isso namespace dedicado em vez de afrouxar
+    # a PodSecurity do webmail (que e internet-facing).
+    pod-security.kubernetes.io/enforce: privileged

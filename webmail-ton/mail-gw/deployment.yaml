@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mail-gw
+  namespace: mail-gw
+  labels:
+    app: mail-gw
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: mail-gw
+  template:
+    metadata:
+      labels:
+        app: mail-gw
+    spec:
+      containers:
+        # peer NetBird: da ao pod rota direta ate o Stalwart da OCI (Sao Paulo).
+        # O bulwark sai por aqui em vez de ir casa -> Amsterda -> Sao Paulo.
+        - name: netbird
+          image: netbirdio/netbird:0.83.1
+          securityContext:
+            privileged: true
+          env:
+            - name: NB_SETUP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: webmail-netbird
+                  key: key
+            - name: NB_MANAGEMENT_URL
+              value: "https://nb.lag0.com.br"
+            - name: NB_LOG_LEVEL
+              value: info
+            - name: NB_DISABLE_DNS
+              value: "true"
+          volumeMounts:
+            - { name: netbird-state, mountPath: /var/lib/netbird }
+            - { name: tun, mountPath: /dev/net/tun }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
+        # proxy TCP puro: 443 do ClusterIP -> 443 do peer Stalwart na OCI.
+        # L4, sem terminar TLS: o SNI/Host continua mail.lag0.com.br e o
+        # certificado do Stalwart segue valido.
+        - name: proxy
+          image: alpine/socat:1.8.0.0
+          args:
+            - TCP-LISTEN:443,fork,reuseaddr,nodelay
+            - TCP:100.82.211.101:443,nodelay
+          ports:
+            - { name: https, containerPort: 443 }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+      volumes:
+        - name: netbird-state
+          persistentVolumeClaim: { claimName: netbird-state }
+        - name: tun
+          hostPath: { path: /dev/net/tun, type: CharDevice }

@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mail-gw
+  namespace: mail-gw
+spec:
+  # IP fixo: o hostAlias do bulwark aponta para ele (mail.lag0.com.br).
+  clusterIP: 10.253.243.200
+  selector:
+    app: mail-gw
+  ports:
+    - { name: https, port: 443, targetPort: https }

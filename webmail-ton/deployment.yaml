@@ -15,6 +15,11 @@ spec:
       labels:
         app: bulwark
     spec:
+      # JMAP vai direto ao Stalwart da OCI pelo peer NetBird (mail-gw) em vez de
+      # sair casa -> Amsterda -> Sao Paulo: ~1.2s -> ~0.13s por request.
+      hostAliases:
+        - ip: 10.253.243.200   # svc/mail-gw (ClusterIP fixo)
+          hostnames: [mail.lag0.com.br]
       containers:
         - name: bulwark
           image: ghcr.io/bulwarkmail/webmail:1.22.2
