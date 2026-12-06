@@ -41,7 +41,7 @@ spec:
         - name: tibia-idle-registry
       containers:
         - name: server
-          image: git.lag0.com.br/antoniolago/tibia-idle:0.2.3
+          image: git.lag0.com.br/antoniolago/tibia-idle:0.2.4
           envFrom:
             # somente-leitura no MariaDB do ot-server-1 (criado via kubectl, não no git)
             - secretRef:
