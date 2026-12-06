@@ -17,7 +17,9 @@ spec:
     spec:
       containers:
         - name: bulwark
-          image: ghcr.io/bulwarkmail/webmail:1
+          image: ghcr.io/bulwarkmail/webmail:1.22.2
+          # tag fixa (nao flutuante): :1 + IfNotPresent nunca puxava versao nova
+          imagePullPolicy: IfNotPresent
           ports:
             - { name: http, containerPort: 3000 }
           env:
