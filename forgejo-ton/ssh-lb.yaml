@@ -1,0 +1,22 @@
+# SSH entrypoint for Forgejo on the LAN — bypasses the Cloudflare tunnel.
+# MetalLB announces 192.168.88.193 (last free IP of pool ip-pool) and the
+# MikroTik static DNS maps git-ssh.lag0.com.br to it (netbird-internal-dns).
+apiVersion: v1
+kind: Service
+metadata:
+  name: forgejo-ssh-lan
+  namespace: forgejo
+  annotations:
+    metallb.io/address-pool: ip-pool
+spec:
+  type: LoadBalancer
+  loadBalancerIP: 192.168.88.193
+  selector:
+    app.kubernetes.io/instance: forgejo-release
+    app.kubernetes.io/name: forgejo
+  ports:
+    - name: ssh
+      port: 22
+      protocol: TCP
+      targetPort: ssh
+  externalTrafficPolicy: Local

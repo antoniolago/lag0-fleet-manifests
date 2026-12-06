@@ -4,6 +4,7 @@ namespace: forgejo
 resources:
 - helm.yaml
 - namespace.yaml
+- ssh-lb.yaml
 - virtualservice.yaml
 - ingress-ts.yaml
 - destination-rule.yaml
