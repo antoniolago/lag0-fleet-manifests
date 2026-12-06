@@ -78,6 +78,45 @@ para este host. Um navegador real do mesmo IP passa (o app abre em `/en/login` e
 de um IP residencial/cluster (ton-cluster ou oci-lag0).
 
 
+## Latência (medido em 06/dez/2026)
+
+O Bulwark faz **JMAP do lado do cliente**: quem abre as conexões é o browser, não
+o pod. O caminho público é `casa → Amsterdã (HAProxy da ton-holanda) → São Paulo`,
+~390 ms de RTT por perna:
+
+| medida | público (edge) | direto ao Stalwart (overlay) |
+|---|---|---|
+| TCP connect | 251 ms | 26 ms |
+| handshake TLS | 844 ms | 103 ms |
+| TTFB `/jmap/session` | 1251 ms | 151 ms |
+
+Consequência prática: cada request do webmail custa ~1,2 s no browser de casa.
+
+- O ns `mail-gw` (client NetBird + socat) resolve para as chamadas que saem do
+  pod (rotas de admin/connector/remote-content/caldav/push). O browser continua
+  indo pelo edge porque `mail.lag0.com.br` é DNS-only (25/993/465/587 precisam
+  chegar na VPS).
+- Para o browser ficar rápido sem mexer no resource OAuth, o caminho é um
+  hostname só de JMAP publicado pelo túnel da Cloudflare (ex. `jmap.lag0.com.br`,
+  proxied → istio) e apontar `JMAP_SERVER_URL` para ele; o `resource` do token
+  continua `https://mail.lag0.com.br`. Não feito ainda.
+
+## mail-gw (peer NetBird no cluster)
+
+- ns próprio `mail-gw` com `pod-security.kubernetes.io/enforce=privileged` — o
+  client NetBird precisa de `/dev/net/tun` e `privileged`. O ns `webmail` fica em
+  `baseline` de propósito (é internet-facing).
+- `socat` L4 em 443 → `100.82.211.101:443` (peer `stalwart-oci`). Não termina
+  TLS: SNI e certificado continuam `mail.lag0.com.br`.
+- ClusterIP fixo `10.253.243.200` + `hostAliases` no bulwark.
+- Só agenda em `worker-0`/`worker-1`: o `worker-2` (Ubuntu) não tem
+  `/dev/net/tun`.
+- Identidade em PVC (`netbird-state`) para o peer não se multiplicar a cada
+  restart; grupo `webmail-app` na policy `mail-edge-ingress` (443).
+- Segredo `mail-gw/webmail-netbird` (setup key) vive fora do repo. Se o peer
+  aparecer desconectado, cheque o NetBird da VPS (`ssh root@88.216.187.80 netbird
+  status`): Signal caído = 0 peers e o webmail volta a esperar timeout.
+
 ## Admin
 
 `ADMIN_PASSWORD` vem do Secret `bulwark-env` (ns webmail); o admin fica em
