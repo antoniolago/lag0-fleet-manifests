@@ -41,7 +41,12 @@ spec:
         - name: tibia-idle-registry
       containers:
         - name: server
-          image: git.lag0.com.br/antoniolago/tibia-idle:0.1.1
+          image: git.lag0.com.br/antoniolago/tibia-idle:0.2.0
+          envFrom:
+            # somente-leitura no MariaDB do ot-server-1 (criado via kubectl, não no git)
+            - secretRef:
+                name: tibia-idle-ot-ro
+                optional: true
           ports:
             - containerPort: 8000
               name: http
