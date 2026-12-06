@@ -72,7 +72,7 @@ spec:
               type: RuntimeDefault
           initContainers:
           - name: dump
-            image: code.forgejo.org/forgejo/forgejo:13.0.4-rootless
+            image: code.forgejo.org/forgejo/forgejo:15.0.12-rootless
             command:
             - /bin/sh
             - -c
@@ -186,7 +186,7 @@ spec:
               type: RuntimeDefault
           initContainers:
           - name: dump
-            image: code.forgejo.org/forgejo/forgejo:13.0.4-rootless
+            image: code.forgejo.org/forgejo/forgejo:15.0.12-rootless
             command:
             - /bin/sh
             - -c
