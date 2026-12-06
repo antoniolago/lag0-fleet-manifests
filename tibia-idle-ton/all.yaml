@@ -41,7 +41,7 @@ spec:
         - name: tibia-idle-registry
       containers:
         - name: server
-          image: git.lag0.com.br/antoniolago/tibia-idle:0.1.0
+          image: git.lag0.com.br/antoniolago/tibia-idle:0.1.1
           ports:
             - containerPort: 8000
               name: http
