@@ -1,0 +1,47 @@
+# Fronteira do banco do mundo: a porta 3306 do MariaDB deixa de ser alcançável
+# por qualquer pod do cluster. Só o próprio Canary e o serviço idle entram.
+# (Auditoria independente 06/dez: "root@'%' + zero NetworkPolicy = qualquer pod
+#  comprometido no cluster vira DBA do mundo".)
+#
+# AVISO MEDIDO: este cluster usa **flannel**, que NÃO aplica NetworkPolicy — a
+# verificação (`nc -z 10.253.100.26 3306` de um pod em outro namespace) provou
+# que o tráfego continua passando. Este arquivo fica como intenção declarada
+# para quando houver CNI com política (Cilium) ou Istio ambient +
+# AuthorizationPolicy. O que FECHOU o risco hoje foi no próprio MariaDB:
+#   - DROP USER 'root'@'%'          → verificado: ERROR 1045 via TCP
+#   - canary/tibia_ro/tibia_rw em '10.252.%' → credencial não vale mais da LAN
+#   - tibia_ro re-graduado por tabela (sem SELECT em accounts.password/email)
+#
+# Deliberadamente NÃO há default-deny no namespace: as portas do jogo
+# (7171/7172) precisam continuar recebendo da LAN sem NetworkPolicy errada.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mariadb-only-world-and-idle
+  namespace: ot-server-1
+spec:
+  podSelector:
+    matchLabels:
+      app: mariadb
+  policyTypes:
+    - Ingress
+  ingress:
+    # o servidor do jogo
+    - from:
+        - podSelector:
+            matchLabels:
+              app: canary
+      ports:
+        - protocol: TCP
+          port: 3306
+    # o serviço idle (tibia_ro: SELECT; tibia_rw: apenas a fila idle_claims)
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tibia-idle
+          podSelector:
+            matchLabels:
+              app: tibia-idle
+      ports:
+        - protocol: TCP
+          port: 3306
