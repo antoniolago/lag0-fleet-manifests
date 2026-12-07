@@ -19,6 +19,30 @@ spec:
       labels:
         app: seafile
     spec:
+      # A CT130 (worker-2) roda no ton03, cujo uplink entrega só ~6-9 MB/s
+      # (enp5s0 negociando 100 Mbit, medido em 07/dez/2026: TCP cru p/ ton00,
+      # desktop e internet todos ~6 MB/s; 4 streams não escalam). O seafile
+      # grava blocos no NFS do ton00 e o istio-gateway mora no worker-1, então
+      # todo byte atravessava o link capenga. Evitar worker-2 é obrigatório;
+      # worker-1 é preferível (mesmo nó do gateway: zero hop entre nós).
+      # Remover este bloco depois que o link do ton03 for corrigido.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: NotIn
+                    values:
+                      - ton-cluster-k8s-worker-2
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - ton-cluster-k8s-worker-1
       containers:
       - name: seafile
         image: seafileltd/seafile-mc:13.0.32
