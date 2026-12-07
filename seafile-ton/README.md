@@ -77,3 +77,18 @@ Notas da 12+ que quebram se ignoradas:
 
 SeaDrive 3.0.27 (`seadrive-gui` + `seadrive-daemon`, repo nobara). Mount em `~/SeaDrive`,
 autostart em `~/.config/autostart/seadrive.desktop`.
+
+## Tema (CSS)
+
+**Não existe mais CSS customizado no servidor.** O `CUSTOM_CSS` do `constance_config` tinha o
+tema "Seafile Themes Blue Dark" (tpDESIGN, 2023), escrito para a UI Bootstrap antiga: na UI
+React da 12/13 ele só sobrescrevia `body` e o container de navegação, e o resultado era
+contraste quebrado — caixa branca atrás dos ícones da sidebar, texto/ícone do logo coberto,
+"Área de trabalho" cortado. Foi esvaziado em 07/dez/2026.
+
+O modo escuro é **nativo**: botão de lua no cabeçalho → `localStorage.sf_color_mode = dark`
+e `data-bs-theme="dark"` no `<body>` (a preferência é por navegador, não por conta). Não
+reintroduza um tema inteiro via `CUSTOM_CSS` — ele rompe a cada upgrade de major.
+
+Se um dia precisar de CSS custom de verdade, o caminho é Administração → Settings → Custom CSS
+(`/custom-css/`), e só com regras que usem as variáveis do tema, nunca reescrevendo `body`.
