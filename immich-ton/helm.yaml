@@ -26,3 +26,28 @@ spec:
   valuesFrom:
     - kind: Secret
       name: immich-secrets-ton
+  values:
+    # O worker-0 roda 50 pods em 8 GiB, com requests de memoria em 99% da
+    # capacidade: o kubelet executa o probe com timeout de 1s e mata o
+    # container quando o no esta sufocado (page cache sendo re-lido do disco,
+    # 200 MB/s). O servidor e o banco do Immich vao para o worker-2, que tem
+    # RAM sobrando, e os probes passam a tolerar 5s.
+    server:
+      defaultPodOptions:
+        nodeSelector:
+          kubernetes.io/hostname: ton-cluster-k8s-worker-2
+      controllers:
+        main:
+          containers:
+            main:
+              probes:
+                liveness:
+                  spec:
+                    timeoutSeconds: 5
+                readiness:
+                  spec:
+                    timeoutSeconds: 5
+                startup:
+                  spec:
+                    timeoutSeconds: 5
+                    failureThreshold: 60

@@ -31,6 +31,10 @@ spec:
       labels:
         app: immich-db
     spec:
+      # Pinado no worker-2: o worker-0 vive sem folga de memoria e o kubelet
+      # matava o postgres a cada probe de 1s. worker-2 tem RAM sobrando.
+      nodeSelector:
+        kubernetes.io/hostname: ton-cluster-k8s-worker-2
       securityContext:
         fsGroup: 999
       initContainers:
@@ -89,6 +93,7 @@ spec:
           initialDelaySeconds: 5
           periodSeconds: 10
           failureThreshold: 30
+          timeoutSeconds: 5
         livenessProbe:
           exec:
             command:
@@ -99,6 +104,8 @@ spec:
             - immich
           initialDelaySeconds: 30
           periodSeconds: 10
+          failureThreshold: 5
+          timeoutSeconds: 5
       volumes:
       - name: init-sql
         configMap:
