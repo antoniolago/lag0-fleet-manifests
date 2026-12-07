@@ -97,7 +97,17 @@ spec:
             level: "info"
           runner:
             file: ".runner"
-            capacity: 2
+            # One job at a time. With capacity 2 a push ran `tests` and
+            # `docker-publish` side by side: two cargo builds on a 25 GiB worker
+            # plus the checkout traffic, and Forgejo's SQLite (on NFS) spent those
+            # minutes answering `GetUserByName` in 6-20 s — the runner then could
+            # not report its own logs and gave up on tasks. Jobs now queue instead
+            # of competing; the queue is the throttle.
+            capacity: 1
+            # act_runner's default is 5 s, which is shorter than a slow query on
+            # this Forgejo: the daemon logged `failed to fetch task: deadline
+            # exceeded` every 5 s during a database stall instead of waiting it out.
+            fetch_timeout: 30s
             envs:
               DOCKER_HOST: tcp://127.0.0.1:2376
               DOCKER_TLS_VERIFY: 1
