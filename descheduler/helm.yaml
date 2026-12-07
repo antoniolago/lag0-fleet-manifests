@@ -38,9 +38,16 @@ spec:
         cpu: 10m
         memory: 64Mi
     deschedulerPolicy:
-      maxNoOfPodsToEvictPerNode: 2
-      maxNoOfPodsToEvictPerNamespace: 2
-      maxNoOfPodsToEvictTotal: 3
+      # O worker-0 roda 47 pods em 8 GiB (requests de memoria em 99%): sem
+      # folga de page cache o no re-le ~250 MB/s do proprio disco o tempo todo
+      # (6,7 bi de refaults), a carga fica em 20-40 e o kubelet mata container
+      # em probe de 1s. Os limites antigos (3 pods a cada 10 min, 2 por no)
+      # moviam menos do que o cluster recriava. O descheduler passa a tirar
+      # mais pods por rodada, sempre com nodeFit (so evicta se o destino cabe)
+      # e mantendo PodsWithPVC protegido.
+      maxNoOfPodsToEvictPerNode: 5
+      maxNoOfPodsToEvictPerNamespace: 3
+      maxNoOfPodsToEvictTotal: 12
       profiles:
         - name: default
           pluginConfig:
@@ -57,7 +64,7 @@ spec:
               args:
                 thresholds:
                   cpu: 70
-                  memory: 75
+                  memory: 70
                   pods: 92
                 targetThresholds:
                   cpu: 80
