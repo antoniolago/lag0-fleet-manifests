@@ -54,6 +54,21 @@ spec:
         timeoutSeconds: 5
         periodSeconds: 20
       config:
+        # Postgres instead of SQLite. The database file used to live on NFS, and
+        # SQLite takes an fcntl per transaction: with local_lock=none (the kernel
+        # here ignores local_lock=all — measured) every one of them was an RPC to
+        # the lockd on the NAS. Under any write burst the whole instance queued
+        # behind it and GetUserByName took 6-20 s.
+        #
+        # PASSWD is not here: it comes from GITEA__database__PASSWD below, out of
+        # the Secret, so it never lands in a ConfigMap or in this repo.
+        database:
+          DB_TYPE: postgres
+          HOST: forgejo-postgres.forgejo.svc.cluster.local:5432
+          NAME: forgejo
+          USER: forgejo
+          SSL_MODE: disable
+          SCHEMA: public
         actions:
           ENABLED: true
           DEFAULT_ACTIONS_URL: https://git.lag0.com.br
@@ -64,6 +79,15 @@ spec:
           ROOT_URL: "https://git.lag0.com.br"
           SSH_DOMAIN: git.lag0.com.br
           DOMAIN: git.lag0.com.br
+      extraEnv:
+        # The database password, out of the Secret. Gitea reads GITEA__section__KEY
+        # from the environment and that wins over app.ini, so the credential never
+        # has to be written into a ConfigMap.
+        - name: GITEA__database__PASSWD
+          valueFrom:
+            secretKeyRef:
+              name: forgejo-postgres
+              key: password
       ## @param gitea.admin.username Username for the Forgejo admin user
       ## @param gitea.admin.existingSecret Use an existing secret to store admin user credentials
       ## @param gitea.admin.password Password for the Forgejo admin user

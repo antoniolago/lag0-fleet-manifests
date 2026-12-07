@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: forgejo
 resources:
 - helm.yaml
+- postgres.yaml
 - namespace.yaml
 - ssh-lb.yaml
 - virtualservice.yaml

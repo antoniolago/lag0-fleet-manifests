@@ -1,0 +1,28 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: large-storage-sync
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+    storageclass.kubernetes.io/is-default-class: "false"
+provisioner: nfs.csi.k8s.io
+parameters:
+  server: 192.168.88.245
+  share: /ton-cluster
+  subDir: ${pvc.metadata.namespace}_${pvc.metadata.name}
+# For databases only. large-storage mounts async, which lets the NFS server
+# acknowledge a write before it is on disk — fine for git objects and images,
+# a corruption window for a WAL that promises a commit was durable. `sync` costs
+# one round trip per commit (a Postgres commit for a small Forgejo database is
+# sub-millisecond of work), and it is the difference between a crash and a
+# corrupt cluster.
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+allowVolumeExpansion: true
+mountOptions:
+- nfsvers=4.2
+- sync
+- noatime
+- hard
+- timeo=600
+- retrans=2

@@ -1,0 +1,109 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: forgejo-postgres
+  namespace: forgejo
+  labels:
+    app.kubernetes.io/name: forgejo-postgres
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: forgejo-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: forgejo-postgres
+  namespace: forgejo
+  labels:
+    app.kubernetes.io/name: forgejo-postgres
+spec:
+  serviceName: forgejo-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: forgejo-postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: forgejo-postgres
+    spec:
+      # Same node as Forgejo: both are pinned to worker-2 (memory headroom) and
+      # a 1 ms loopback beats a 1 ms network hop that can also stall.
+      nodeSelector:
+        kubernetes.io/hostname: ton-cluster-k8s-worker-2
+      securityContext:
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: postgres
+          image: docker.io/library/postgres:16-alpine
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: forgejo
+            - name: POSTGRES_USER
+              value: forgejo
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: forgejo-postgres
+                  key: password
+            # A subdirectory, so the volume root can hold lost+found and the like
+            # without Postgres refusing a non-empty data directory.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            # Small box, small database: keep the cluster from grabbing shared
+            # memory the node cannot afford.
+            - name: POSTGRES_INITDB_ARGS
+              value: "--data-checksums --auth-local=trust --auth-host=scram-sha-256"
+          args:
+            - -c
+            - shared_buffers=128MB
+            - -c
+            - max_connections=60
+            - -c
+            - wal_level=replica
+            - -c
+            - checkpoint_completion_target=0.9
+            - -c
+            - log_min_duration_statement=1000
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 768Mi
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "forgejo", "-d", "forgejo"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "forgejo", "-d", "forgejo"]
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 6
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        # local_lock is ignored by this kernel anyway (measured); what matters
+        # here is sync, which is on the class.
+        storageClassName: large-storage-sync
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 8Gi
