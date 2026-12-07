@@ -41,7 +41,11 @@ spec:
         - name: tibia-idle-registry
       containers:
         - name: server
-          image: git.lag0.com.br/antoniolago/tibia-idle:0.4.0
+          image: git.lag0.com.br/antoniolago/tibia-idle:0.4.1
+          env:
+            # versão declarada pelo deploy (o /meta e o rodapé leem isto)
+            - name: TIBIA_VERSION
+              value: "0.4.1"
           envFrom:
             # somente-leitura no MariaDB do ot-server-1 (criado via kubectl, não no git)
             - secretRef:
