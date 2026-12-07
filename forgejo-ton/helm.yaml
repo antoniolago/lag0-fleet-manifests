@@ -79,10 +79,10 @@ spec:
           ROOT_URL: "https://git.lag0.com.br"
           SSH_DOMAIN: git.lag0.com.br
           DOMAIN: git.lag0.com.br
-      extraEnv:
-        # The database password, out of the Secret. Gitea reads GITEA__section__KEY
-        # from the environment and that wins over app.ini, so the credential never
-        # has to be written into a ConfigMap.
+      additionalConfigFromEnvs:
+        # The database password, out of the Secret. The chart renders this list
+        # straight into the container's env, and Gitea gives GITEA__section__KEY
+        # precedence over app.ini — so the credential never lands in a ConfigMap.
         - name: GITEA__database__PASSWD
           valueFrom:
             secretKeyRef:
