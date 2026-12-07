@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
       - name: seafile
-        image: seafileltd/seafile-mc:12.0.14
+        image: seafileltd/seafile-mc:13.0.32
         env:
         # ---- banco: a partir do Seafile 12 a config vem de env, não mais do seafile.conf ----
         - name: SEAFILE_MYSQL_DB_HOST
