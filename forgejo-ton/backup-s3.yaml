@@ -79,20 +79,36 @@ spec:
               type: RuntimeDefault
           initContainers:
           - name: dump
-            image: code.forgejo.org/forgejo/forgejo:15.0.12-rootless
+            image: docker.io/library/postgres:16-alpine
             command:
             - /bin/sh
             - -c
             - |
               set -eu
-              mkdir -p /tmp/dump
               TS=$(date -u +%Y%m%dT%H%M%SZ)
-              forgejo dump -c /data/gitea/conf/app.ini -w /data -L --skip-index -t /tmp/dump --file "/shared/forgejo-$TS.tar.zst" --type tar.zst
-              chmod 644 /shared/forgejo-*.tar.zst
+              # O banco é Postgres desde 07/dez/2026 e `forgejo dump` exige o binário
+              # pg_dump, que a imagem rootless não traz: sem ele o dump trava em
+              # "Dumping database..." para sempre. Banco e arquivos vão separados.
+              pg_dump -Fc -f "/shared/forgejo-db-$TS.dump"
+              tar -czf "/shared/forgejo-files-$TS.tar.gz" -C /data \
+                --exclude=forgejo.db --exclude=forgejo.db-wal --exclude=forgejo.db-shm \
+                --exclude=log .
+              chmod 644 /shared/forgejo-*
               ls -la /shared
             env:
             - name: HOME
               value: /tmp
+            - name: PGHOST
+              value: forgejo-postgres.forgejo.svc.cluster.local
+            - name: PGUSER
+              value: forgejo
+            - name: PGDATABASE
+              value: forgejo
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: forgejo-postgres
+                  key: password
             securityContext:
               runAsUser: 1000
               runAsGroup: 1000
@@ -200,20 +216,36 @@ spec:
               type: RuntimeDefault
           initContainers:
           - name: dump
-            image: code.forgejo.org/forgejo/forgejo:15.0.12-rootless
+            image: docker.io/library/postgres:16-alpine
             command:
             - /bin/sh
             - -c
             - |
               set -eu
-              mkdir -p /tmp/dump
               TS=$(date -u +%Y%m%dT%H%M%SZ)
-              forgejo dump -c /data/gitea/conf/app.ini -w /data -L --skip-index -t /tmp/dump --file "/shared/forgejo-$TS.tar.zst" --type tar.zst
-              chmod 644 /shared/forgejo-*.tar.zst
+              # O banco é Postgres desde 07/dez/2026 e `forgejo dump` exige o binário
+              # pg_dump, que a imagem rootless não traz: sem ele o dump trava em
+              # "Dumping database..." para sempre. Banco e arquivos vão separados.
+              pg_dump -Fc -f "/shared/forgejo-db-$TS.dump"
+              tar -czf "/shared/forgejo-files-$TS.tar.gz" -C /data \
+                --exclude=forgejo.db --exclude=forgejo.db-wal --exclude=forgejo.db-shm \
+                --exclude=log .
+              chmod 644 /shared/forgejo-*
               ls -la /shared
             env:
             - name: HOME
               value: /tmp
+            - name: PGHOST
+              value: forgejo-postgres.forgejo.svc.cluster.local
+            - name: PGUSER
+              value: forgejo
+            - name: PGDATABASE
+              value: forgejo
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: forgejo-postgres
+                  key: password
             securityContext:
               runAsUser: 1000
               runAsGroup: 1000
