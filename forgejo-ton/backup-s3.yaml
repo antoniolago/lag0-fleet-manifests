@@ -8,14 +8,24 @@ data:
     #!/bin/sh
     set -eu
     S3="s3cmd --no-check-hostname --region=ton-cluster --host=rustfs.rustfs.svc.cluster.local:9000 --host-bucket=rustfs.rustfs.svc.cluster.local:9000 --no-ssl"
-    FILE=$(ls /shared/forgejo-*.tar.zst | head -1)
-    BASE=$(basename "$FILE")
-    $S3 put -v "$FILE" "$PREFIX$BASE"
-    LOCAL_SIZE=$(wc -c < "$FILE")
-    REMOTE_SIZE=$($S3 ls "$PREFIX$BASE" | awk '{print $3}')
-    echo "local=$LOCAL_SIZE remote=$REMOTE_SIZE object=$PREFIX$BASE"
-    if [ "$LOCAL_SIZE" != "$REMOTE_SIZE" ]; then
-      echo "size mismatch, aborting before retention"
+    # Dois arquivos por execução desde a migração para Postgres: o pg_dump do
+    # banco e o tar.gz do /data. Antes era um só (forgejo-*.tar.zst).
+    uploaded=0
+    for FILE in /shared/forgejo-*; do
+      [ -f "$FILE" ] || continue
+      BASE=$(basename "$FILE")
+      $S3 put -v "$FILE" "$PREFIX$BASE"
+      LOCAL_SIZE=$(wc -c < "$FILE")
+      REMOTE_SIZE=$($S3 ls "$PREFIX$BASE" | awk '{print $3}')
+      echo "local=$LOCAL_SIZE remote=$REMOTE_SIZE object=$PREFIX$BASE"
+      if [ "$LOCAL_SIZE" != "$REMOTE_SIZE" ]; then
+        echo "size mismatch, aborting before retention"
+        exit 1
+      fi
+      uploaded=$((uploaded + 1))
+    done
+    if [ "$uploaded" -eq 0 ]; then
+      echo "nada em /shared para enviar"
       exit 1
     fi
     NOW=$(date -u +%s)
