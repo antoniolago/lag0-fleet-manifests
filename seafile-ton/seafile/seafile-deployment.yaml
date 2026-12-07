@@ -49,13 +49,13 @@ spec:
         - name: TIME_ZONE
           value: "America/Sao_Paulo"
         # JWT_PRIVATE_KEY NÃO fica aqui (repo público): vem de /shared/seafile/conf/.env
-        # ---- cache ----
+        # ---- cache: Seafile 13 usa Redis (obj-cache do seaf-server não suporta memcached) ----
         - name: CACHE_PROVIDER
-          value: "memcached"
-        - name: MEMCACHED_HOST
-          value: "memcached"
-        - name: MEMCACHED_PORT
-          value: "11211"
+          value: "redis"
+        - name: REDIS_HOST
+          value: "redis"
+        - name: REDIS_PORT
+          value: "6379"
         # ---- componentes extras desligados ----
         - name: ENABLE_SEADOC
           value: "false"

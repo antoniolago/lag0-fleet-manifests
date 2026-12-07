@@ -3,6 +3,6 @@ kind: Kustomization
 namespace: seafile
 resources:
 - seafile
-- memcached
+- redis
 - mariadb
 - namespace.yaml
