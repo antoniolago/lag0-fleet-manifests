@@ -3,6 +3,6 @@ kind: Kustomization
 namespace: seafile
 resources:
 - seafile
-- redis
+- valkey
 - mariadb
 - namespace.yaml

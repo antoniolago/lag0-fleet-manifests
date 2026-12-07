@@ -1,23 +1,23 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: redis
+  name: valkey
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: redis
+      app: valkey
   template:
     metadata:
       labels:
-        app: redis
+        app: valkey
     spec:
       containers:
-      - name: redis
-        image: redis:7.4-alpine
+      - name: valkey
+        image: valkey/valkey:9.2.1-alpine
         # cache puro: sem persistência e sem AOF (o estado real está no MySQL)
         command:
-        - redis-server
+        - valkey-server
         - --save
         - ""
         - --appendonly
@@ -28,15 +28,15 @@ spec:
         - allkeys-lru
         ports:
         - containerPort: 6379
-          name: redis
+          name: valkey
         readinessProbe:
           exec:
-            command: ["redis-cli", "ping"]
+            command: ["valkey-cli", "ping"]
           initialDelaySeconds: 5
           periodSeconds: 10
         livenessProbe:
           exec:
-            command: ["redis-cli", "ping"]
+            command: ["valkey-cli", "ping"]
           initialDelaySeconds: 20
           periodSeconds: 30
         resources:

@@ -8,7 +8,7 @@ Servidor de arquivos/collaboração. **Community Edition**, imagem `seafileltd/s
 | URL | https://seafile.lag0.com.br (Istio `lag0-gateway` → Service `seafile:80`) |
 | Dados | PVC `seafile-data` (1750Gi, NFS `large-storage`, montado em `/shared`) |
 | Banco | `mariadb:10.11` (deploy `mariadb`, PVC `mariadb-data`) |
-| Cache | `redis:7.4-alpine` — **desde a 13 o seaf-server não aceita memcached** |
+| Cache | `valkey/valkey:9.2.1-alpine` (protocolo Redis) — **desde a 13 o seaf-server não aceita memcached** |
 | Login | OIDC via Pocket ID (`id.lag0.com.br`) + senha local só para admin (break-glass) |
 
 ## O que NÃO está no git (vive no PVC, em `/shared/seafile/conf/`)
@@ -51,7 +51,7 @@ Salto maior **é sempre degrau a degrau** (`upgrade_11.0_12.0.sh` → `upgrade_1
 entrypoint da imagem roda os scripts automaticamente quando o `version-stamp` é menor.
 
 > A Kustomization `seafile-ton` está com **`prune: false`**: remover um diretório do repo não
-> apaga o objeto no cluster (foi assim que o `memcached` sobreviveu à troca pelo redis).
+> apaga o objeto no cluster (foi assim que `memcached` e depois `redis` sobreviveram à troca).
 > Depois de remover um recurso daqui, `kubectl delete` nele na mão.
 
 1. Snapshot do NFS (`ssh ton00 'zfs snapshot zfspool@...'`) + `mysqldump` de `ccnet_db`,
@@ -68,8 +68,10 @@ Notas da 12+ que quebram se ignoradas:
   deixe as antigas fora do `seahub_settings.py` (elas ganham da config derivada).
 - `strategy` do Deployment não pode ser `Recreate` (o objeto antigo tem `rollingUpdate` e o SSA
   recusa); o efeito é obtido com `maxSurge: 0` + `maxUnavailable: 1`.
-- 13 usa Redis no obj-cache e no repo-change-collector; sem ele o log cospe
-  `Unsupported cache provider: memcached` e `Redis has not been set up`.
+- 13 exige cache no protocolo Redis no obj-cache e no repo-change-collector; sem ele o log
+  cospe `Unsupported cache provider: memcached` e `Redis has not been set up`.
+  O serviço é **valkey** (`valkey/valkey`), mas as env do Seafile seguem `CACHE_PROVIDER=redis`
+  e `REDIS_HOST=valkey` — esses nomes são a config do app, não a implementação.
 
 ## Cliente
 
