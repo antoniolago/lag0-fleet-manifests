@@ -31,11 +31,6 @@ spec:
     podSecurityContext:
       fsGroup: 1000
       fsGroupChangePolicy: OnRootMismatch
-    persistence:
-      # The PVC is declared in storage-pvc.yaml: a chart-created PVC cannot switch
-      # storage class later (immutable field), and the class is what carries
-      # local_lock=all.
-      existingClaim: gitea-storage-fast
     nodeSelector:
       kubernetes.io/hostname: ton-cluster-k8s-worker-2
     resources:

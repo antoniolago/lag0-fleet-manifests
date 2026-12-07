@@ -158,7 +158,7 @@ spec:
           volumes:
           - name: data
             persistentVolumeClaim:
-              claimName: gitea-storage-fast
+              claimName: gitea-shared-storage
           - name: shared
             emptyDir:
               sizeLimit: 12Gi
@@ -279,7 +279,7 @@ spec:
           volumes:
           - name: data
             persistentVolumeClaim:
-              claimName: gitea-storage-fast
+              claimName: gitea-shared-storage
           - name: shared
             emptyDir:
               sizeLimit: 12Gi
