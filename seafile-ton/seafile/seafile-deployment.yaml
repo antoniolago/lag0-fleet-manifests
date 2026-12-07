@@ -5,8 +5,11 @@ metadata:
 spec:
   replicas: 1
   # PVC seafile-data é RWO (NFS): nunca dois pods ao mesmo tempo
+  # rollingUpdate: null é obrigatório — o Deployment antigo tem o bloco e o
+  # server-side apply recusa Recreate + rollingUpdate juntos.
   strategy:
     type: Recreate
+    rollingUpdate: null
   selector:
     matchLabels:
       app: seafile
