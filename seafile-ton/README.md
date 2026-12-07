@@ -50,6 +50,10 @@ OAUTH_ATTRIBUTE_MAP = {"sub": (True, "uid"), "email": (False, "email"), "name": 
 Salto maior **é sempre degrau a degrau** (`upgrade_11.0_12.0.sh` → `upgrade_12.0_13.0.sh`); o
 entrypoint da imagem roda os scripts automaticamente quando o `version-stamp` é menor.
 
+> A Kustomization `seafile-ton` está com **`prune: false`**: remover um diretório do repo não
+> apaga o objeto no cluster (foi assim que o `memcached` sobreviveu à troca pelo redis).
+> Depois de remover um recurso daqui, `kubectl delete` nele na mão.
+
 1. Snapshot do NFS (`ssh ton00 'zfs snapshot zfspool@...'`) + `mysqldump` de `ccnet_db`,
    `seafile_db`, `seahub_db`.
 2. Subir a imagem na versão major seguinte, observar `kubectl -n seafile logs deploy/seafile`:
