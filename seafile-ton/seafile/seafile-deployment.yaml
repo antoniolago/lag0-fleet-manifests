@@ -4,6 +4,9 @@ metadata:
   name: seafile
 spec:
   replicas: 1
+  # PVC seafile-data é RWO (NFS): nunca dois pods ao mesmo tempo
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: seafile
@@ -14,48 +17,70 @@ spec:
     spec:
       containers:
       - name: seafile
-        image: seafileltd/seafile-mc:11.0.13
+        image: seafileltd/seafile-mc:12.0.14
         env:
-        - name: DB_HOST
+        # ---- banco: a partir do Seafile 12 a config vem de env, não mais do seafile.conf ----
+        - name: SEAFILE_MYSQL_DB_HOST
           value: "mariadb.seafile.svc.cluster.local"
-        - name: DB_ROOT_PASSWD
-          valueFrom:
-            secretKeyRef:
-              name: mysql-db
-              key: root-password
-        - name: DB_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: mysql-db
-              key: root-password
+        - name: SEAFILE_MYSQL_DB_PORT
+          value: "3306"
         - name: SEAFILE_MYSQL_DB_USER
-          value: root
+          value: "root"
+        - name: SEAFILE_MYSQL_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mysql-db
+              key: root-password
+        - name: SEAFILE_MYSQL_DB_CCNET_DB_NAME
+          value: "ccnet_db"
+        - name: SEAFILE_MYSQL_DB_SEAFILE_DB_NAME
+          value: "seafile_db"
+        - name: SEAFILE_MYSQL_DB_SEAHUB_DB_NAME
+          value: "seahub_db"
+        # ---- servidor: SERVICE_URL/FILE_SERVER_ROOT passam a ser derivados destes dois ----
+        - name: SEAFILE_SERVER_HOSTNAME
+          value: "seafile.lag0.com.br"
+        - name: SEAFILE_SERVER_PROTOCOL
+          value: "https"
         - name: TIME_ZONE
           value: "America/Sao_Paulo"
-        - name: SEAFILE_ADMIN_EMAIL
-          value: "antonio.clago@outlook.com"
-        - name: FORCE_HTTPS_IN_CONF
-          value: "true"
-        - name: SEAFILE_ADMIN_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: mysql-db
-              key: root-password
-        - name: SEAFILE_SERVER_LETSENCRYPT
+        # JWT_PRIVATE_KEY NÃO fica aqui (repo público): vem de /shared/seafile/conf/.env
+        # ---- cache ----
+        - name: CACHE_PROVIDER
+          value: "memcached"
+        - name: MEMCACHED_HOST
+          value: "memcached"
+        - name: MEMCACHED_PORT
+          value: "11211"
+        # ---- componentes extras desligados ----
+        - name: ENABLE_SEADOC
           value: "false"
-        - name: SEAFILE_SERVER_HOSTNAME
-          value: "https://seafile.lag0.com.br"
+        - name: ENABLE_NOTIFICATION_SERVER
+          value: "false"
+        - name: SEAFILE_LOG_TO_STDOUT
+          value: "true"
         ports:
         - containerPort: 80
-        #Add this to seahub_config file: CSRF_TRUSTED_ORIGINS = ['https://seafile.lag0.com.br']
-        #        - containerPort: 443
-        #          name:  seafile-secure
+          name: http
         volumeMounts:
         - name: seafile-data
           mountPath: /shared
-        # - name: config-volume
-        #   mountPath: /home/steam/steamcmd/cs16/cstrike/config.cfg
-        #   subPath: config.cfg
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+          initialDelaySeconds: 20
+          periodSeconds: 15
+          timeoutSeconds: 5
+          failureThreshold: 6
+        livenessProbe:
+          httpGet:
+            path: /
+            port: http
+          initialDelaySeconds: 240
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 6
         resources:
           limits:
             ephemeral-storage: "20Gi"
@@ -65,7 +90,6 @@ spec:
             ephemeral-storage: "100Mi"
             cpu: 100m
             memory: 700Mi
-
       volumes:
       - name: seafile-data
         persistentVolumeClaim:
@@ -73,10 +97,3 @@ spec:
       restartPolicy: Always
       imagePullSecrets:
       - name: regcred
-    # configMaps:
-    # - name: config-volume
-    #   configMap:
-    #     name: game-config
-    #     items:
-    #     - key: config
-    #       path: config.cfg
