@@ -15,6 +15,11 @@ spec:
       labels:
         app: bulwark
     spec:
+      # worker-2: o worker-0 vive no limite de memoria (47 pods / 8 GiB) e a
+      # falta de page cache faz o no re-ler o disco sem parar (probes de 1s
+      # estourando, ~240 restarts/h no cluster).
+      nodeSelector:
+        kubernetes.io/hostname: ton-cluster-k8s-worker-2
       # JMAP vai direto ao Stalwart da OCI pelo peer NetBird (mail-gw) em vez de
       # sair casa -> Amsterda -> Sao Paulo: ~1.2s -> ~0.13s por request.
       hostAliases:
