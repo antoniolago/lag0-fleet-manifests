@@ -88,8 +88,16 @@ spec:
 
         - name: parcelio-tracking
           image: ghcr.io/amarbego/parcelio-tracking:v0.10.3
-          command:
-            - /usr/local/bin/tracking-wrapper
+          args:
+            - /bin/sh
+            - -c
+            - |
+              mkdir -p /usr/local/sbin
+              for cmd in iptables ip6tables iptables-legacy ip6tables-legacy; do
+                printf '#!/bin/sh\nexit 0\n' > "/usr/local/sbin/$cmd"
+                chmod +x "/usr/local/sbin/$cmd"
+              done
+              exec "$@"
           env:
             - name: SCRAPER_PROVIDERS
               value: ""
@@ -100,10 +108,6 @@ spec:
             - name: SCRAPER_MAX_CONCURRENT
               value: "2"
           volumeMounts:
-            - name: tracking-wrapper
-              mountPath: /usr/local/bin/tracking-wrapper
-              subPath: tracking-wrapper.sh
-              readOnly: true
             - name: tracking-sock
               mountPath: /run/parcelio
           resources:
@@ -137,9 +141,5 @@ spec:
             claimName: parcelio-config
         - name: tracking-sock
           emptyDir: {}
-        - name: tracking-wrapper
-          secret:
-            secretName: parcelio-tracking-wrapper
-            defaultMode: 0755
       # Note: Networking done via multus/CNI + NetworkPolicy below
       # (replaces the compose's CAP_NET_ADMIN iptables firewall)
