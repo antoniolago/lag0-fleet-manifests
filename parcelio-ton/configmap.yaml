@@ -1,9 +1,10 @@
 apiVersion: v1
-kind: ConfigMap
+kind: Secret
 metadata:
   name: parcelio-tracking-wrapper
   namespace: parcelio
-data:
+type: Opaque
+stringData:
   tracking-wrapper.sh: |
     #!/bin/sh
     mkdir -p /usr/local/sbin
