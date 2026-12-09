@@ -77,6 +77,8 @@ spec:
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
           tmpfs:
             - /tmp:size=64m,mode=1777
 
@@ -109,9 +111,8 @@ spec:
             runAsUser: 1000
             runAsGroup: 1000
             allowPrivilegeEscalation: false
-            capabilities:
-              drop: ["ALL"]
-              add: ["NET_ADMIN", "SETUID", "SETGID", "SETPCAP"]
+            seccompProfile:
+              type: RuntimeDefault
           tmpfs:
             - /tmp:size=64m,mode=1777
             - /run/lock:size=1m,mode=0755
