@@ -48,17 +48,23 @@ spec:
               mountPath: /config
             - name: tracking-sock
               mountPath: /run/parcelio
-          readinessProbe:
+          startupProbe:
             httpGet:
               path: /healthz
               port: 4000
-            initialDelaySeconds: 15
+              failureThreshold: 15
+              periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /api/status
+              port: 4000
+            initialDelaySeconds: 60
             periodSeconds: 10
           livenessProbe:
             httpGet:
-              path: /healthz
+              path: /api/status
               port: 4000
-            initialDelaySeconds: 30
+            initialDelaySeconds: 90
             periodSeconds: 20
           resources:
             requests:
@@ -82,8 +88,6 @@ spec:
 
         - name: parcelio-tracking
           image: ghcr.io/amarbego/parcelio-tracking:v0.10.3
-          command:
-            - /usr/local/bin/entrypoint
           env:
             - name: SCRAPER_PROVIDERS
               value: ""
