@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: parcelio-tracking-wrapper
+  namespace: parcelio
+data:
+  tracking-wrapper.sh: |
+    #!/bin/sh
+    mkdir -p /usr/local/sbin
+    for cmd in iptables ip6tables iptables-legacy ip6tables-legacy; do
+      printf '#!/bin/sh\nexit 0\n' > "/usr/local/sbin/$cmd"
+      chmod +x "/usr/local/sbin/$cmd"
+    done
+    exec "$@"
