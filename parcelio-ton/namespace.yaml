@@ -3,6 +3,3 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: parcelio
-  annotations:
-    # Allow tracking container NET_ADMIN capability (required for iptables traffic shaping)
-    pod-security.kubernetes.io/enforce: "privileged"

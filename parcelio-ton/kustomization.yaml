@@ -7,3 +7,4 @@ resources:
   - service.yaml
   - virtualservice.yaml
   - secrets.yaml
+  - networking.yaml

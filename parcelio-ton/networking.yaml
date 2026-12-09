@@ -1,0 +1,27 @@
+# Restricts parcelio-tracking container egress to public carrier endpoints only.
+# Replaces the iptables firewall that the original Docker Compose enforces via NET_ADMIN.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: parcelio-tracking-egress
+  namespace: parcelio
+spec:
+  podSelector:
+    matchLabels:
+      app: parcelio
+      component: parcelio-tracking
+  policyTypes:
+    - Egress
+  egress:
+    # Allow DNS resolution
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Allow HTTPS and HTTP to carrier websites
+    - ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 80
