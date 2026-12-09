@@ -1,0 +1,131 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: parcelio
+  namespace: parcelio
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: parcelio
+  template:
+    metadata:
+      labels:
+        app: parcelio
+      annotations:
+        descheduler.alpha.kubernetes.io/evict: "false"
+    spec:
+      containers:
+        - name: parcelio-app
+          image: ghcr.io/amarbego/parcelio:v0.10.3
+          ports:
+            - containerPort: 4000
+              name: http
+          env:
+            - name: PHX_HOST
+              value: parcelio.lag0.com.br
+            - name: SECRET_KEY_BASE
+              valueFrom:
+                secretKeyRef:
+                  name: parcelio-secrets
+                  key: SECRET_KEY_BASE
+            - name: POLL_SECONDS
+              value: "3600"
+            - name: PARCELIO_OIDC_PRIVATE_ORIGINS
+              value: https://id.lag0.com.br
+            - name: SCRAPER_SOCKET
+              value: /run/parcelio/tracking.sock
+            - name: SCRAPER_URL
+              value: unix:///run/parcelio/tracking.sock
+            - name: SCRAPER_CACHE_MS
+              value: "600000"
+            - name: SCRAPER_FAILURE_CACHE_MS
+              value: "60000"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: config
+              mountPath: /config
+            - name: tracking-sock
+              mountPath: /run/parcelio
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 4000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 4000
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          tmpfs:
+            - /tmp:size=64m,mode=1777
+
+        - name: parcelio-tracking
+          image: ghcr.io/amarbego/parcelio-tracking:v0.10.3
+          command:
+            - /usr/local/bin/entrypoint
+          env:
+            - name: SCRAPER_PROVIDERS
+              value: ""
+            - name: SCRAPER_CACHE_MS
+              value: "600000"
+            - name: SCRAPER_FAILURE_CACHE_MS
+              value: "60000"
+            - name: SCRAPER_MAX_CONCURRENT
+              value: "2"
+          volumeMounts:
+            - name: tracking-sock
+              mountPath: /run/parcelio
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              cpu: 200m
+              memory: 512Mi
+          securityContext:
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              add: ["NET_ADMIN", "SETUID", "SETGID", "SETPCAP"]
+          tmpfs:
+            - /tmp:size=64m,mode=1777
+            - /run/lock:size=1m,mode=0755
+          terminationGracePeriodSeconds: 30
+
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: parcelio-data
+        - name: config
+          persistentVolumeClaim:
+            claimName: parcelio-config
+        - name: tracking-sock
+          emptyDir: {}
+      # Network policy enforces egress only to public IPs
+      # (the original compose uses CAP_NET_ADMIN for iptables;
+      #  k8s NetworkPolicy is the equivalent guardrail here)
