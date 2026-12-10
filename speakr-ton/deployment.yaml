@@ -1,0 +1,105 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: speakr
+  namespace: speakr
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: speakr
+  template:
+    metadata:
+      labels:
+        app: speakr
+    spec:
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: speakr
+          image: learnedmachine/speakr:lite
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8899
+              name: http
+          env:
+            - name: ENABLE_SSO
+              value: "true"
+            - name: SSO_PROVIDER_NAME
+              value: Pocket ID
+            - name: SSO_DISCOVERY_URL
+              value: https://id.lag0.com.br/.well-known/openid-configuration
+            - name: SSO_REDIRECT_URI
+              value: https://speakr.lag0.com.br/auth/sso/callback
+            - name: SSO_AUTO_REGISTER
+              value: "true"
+            - name: SSO_ALLOWED_DOMAINS
+              value: lag0.com.br
+            - name: SSO_DISABLE_PASSWORD_LOGIN
+              value: "false"
+            - name: SSO_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: speakr-env
+                  key: SSO_CLIENT_ID
+            - name: SSO_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: speakr-env
+                  key: SSO_CLIENT_SECRET
+            - name: ADMIN_USERNAME
+              value: antonio
+            - name: ADMIN_EMAIL
+              value: antonio@lag0.com.br
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: speakr-env
+                  key: ADMIN_PASSWORD
+            - name: ALLOW_REGISTRATION
+              value: "false"
+            - name: ASR_BASE_URL
+              value: http://asr:9000
+            - name: ASR_DIARIZE
+              value: "false"
+            - name: ASR_RETURN_SPEAKER_EMBEDDINGS
+              value: "false"
+            - name: SQLALCHEMY_DATABASE_URI
+              value: sqlite:////data/instance/transcriptions.db
+            - name: UPLOAD_FOLDER
+              value: /data/uploads
+            - name: MAX_CONCURRENT_UPLOADS
+              value: "2"
+            - name: JOB_QUEUE_WORKERS
+              value: "2"
+            - name: LOG_LEVEL
+              value: INFO
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8899
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8899
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 4
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 3Gi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: speakr-data

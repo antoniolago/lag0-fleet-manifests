@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: speakr
+  namespace: speakr
+spec:
+  type: ClusterIP
+  selector:
+    app: speakr
+  ports:
+    - name: http
+      port: 8899
+      targetPort: 8899
+      protocol: TCP

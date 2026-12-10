@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: asr
+  namespace: speakr
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: asr
+  template:
+    metadata:
+      labels:
+        app: asr
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: ton-cluster-k8s-worker-2
+      imagePullSecrets:
+        - name: regcred
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: asr
+          image: harbor.lag0.com.br/library/whisperx-asr-service:cpu-2.7.1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 9000
+              name: http
+          env:
+            - name: DEVICE
+              value: cpu
+            - name: COMPUTE_TYPE
+              value: int8
+            - name: BATCH_SIZE
+              value: "1"
+            - name: PRELOAD_MODEL
+              value: large-v3
+            - name: CACHE_DIR
+              value: /models
+            - name: HF_HOME
+              value: /models/hf
+            - name: OMP_NUM_THREADS
+              value: "6"
+            - name: MAX_FILE_SIZE_MB
+              value: "4096"
+            - name: SERVE_MODE
+              value: simple
+          volumeMounts:
+            - name: models
+              mountPath: /models
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 9000
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 9000
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 9000
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 4
+          resources:
+            requests:
+              cpu: "3"
+              memory: 6Gi
+            limits:
+              cpu: "6"
+              memory: 18Gi
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: asr-models
