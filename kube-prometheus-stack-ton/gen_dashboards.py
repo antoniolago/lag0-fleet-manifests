@@ -533,6 +533,32 @@ panels.append(text_panel(21, "Como ler e de onde vem cada número", """<b>Fontes
 <b>Conferência com o provedor:</b> muitos provedores contam só o <i>egress</i>. Se for o caso, considere apenas a série <code>tx</code>; o painel "Desde o boot" serve de conferência rápida.<br>
 <b>Cota:</b> configure <code>TON_QUOTA_BYTES</code> em <code>/etc/ton-traffic.conf</code> na VPS e reinicie <code>ton-traffic-exporter.timer</code>; sem isso, o painel usa a variável <code>quota_gb</code> (editável no topo).""", {"h": 9, "w": 24, "x": 0, "y": 66}))
 
+MAIL = 'job="ton-holanda"'
+panels.append(row(30, "Borda de mail (mail.lag0.com.br)", 75))
+panels.append(stat_panel(31, "HTTPS (webmail/JMAP)", f'ton_mail_edge_https_ok{{{MAIL}}}', {"h": 5, "w": 4, "x": 0, "y": 76}, color_mode="background",
+                         thresholds=[{"color": "red", "value": None}, {"color": "green", "value": 1}],
+                         desc="Handshake TLS em loopback com SNI mail.lag0.com.br: prova HAProxy -> Stalwart. Sem isso o webmail fica em branco e o JMAP não responde."))
+panels.append(stat_panel(32, "SMTP 25 (recepção)", f'ton_mail_edge_smtp_ok{{{MAIL}}}', {"h": 5, "w": 4, "x": 4, "y": 76}, color_mode="background",
+                         thresholds=[{"color": "red", "value": None}, {"color": "green", "value": 1}],
+                         desc="Banner 220 no :25 local. Bomba de e-mail quebrada = mensagem rejeitada/atrasada, mesmo com webmail aparentemente normal."))
+panels.append(stat_panel(33, "IMAPS 993", f'ton_mail_edge_imaps_ok{{{MAIL}}}', {"h": 5, "w": 4, "x": 8, "y": 76}, color_mode="background",
+                         thresholds=[{"color": "red", "value": None}, {"color": "green", "value": 1}],
+                         desc="Handshake TLS do 993 na borda: clientes de e-mail (Apple Mail, Thunderbird, celular) dependem disto."))
+panels.append(stat_panel(34, "Peer Stalwart (overlay)", f'ton_mail_edge_peer_ok{{{MAIL}}}', {"h": 5, "w": 4, "x": 12, "y": 76}, color_mode="background",
+                         thresholds=[{"color": "red", "value": None}, {"color": "green", "value": 1}],
+                         desc="Alcance do peer stalwart-oci (100.82.211.101) pelo NetBird. Quando este cai, o HAProxy aceita e fecha com 0 bytes — foi o incidente de 10/dez/2026."))
+panels.append(stat_panel(35, "NetBird Signal", f'ton_mail_edge_netbird_signal_ok{{{MAIL}}}', {"h": 5, "w": 4, "x": 16, "y": 76}, color_mode="background",
+                         thresholds=[{"color": "red", "value": None}, {"color": "green", "value": 1}],
+                         desc="Signal do cliente NetBird na VPS. Sem Signal ele não renegocia a conexão com o peer do Stalwart e a rota do overlay desaparece."))
+panels.append(stat_panel(36, "Auto-heals", f'ton_mail_edge_healed_total{{{MAIL}}}', {"h": 5, "w": 4, "x": 20, "y": 76},
+                         desc="Quantas vezes o ton-mailwatch reiniciou o NetBird para recuperar a borda. Cresce sozinho = algo está derrubando o túnel."))
+panels.append(ts_panel(37, "Borda de mail ao longo do tempo", [
+    tgt(f'ton_mail_edge_ok{{{MAIL}}}', "borda ok", "A"),
+    tgt(f'ton_mail_edge_peer_ok{{{MAIL}}}', "peer stalwart", "B"),
+    tgt(f'ton_mail_edge_netbird_signal_ok{{{MAIL}}}', "netbird signal", "C"),
+], {"h": 7, "w": 24, "x": 0, "y": 81}, unit="short",
+    desc="1 = ok, 0 = fora. A queda do peer e do Signal precede a falha de HTTPS — é aqui que se vê a diferença entre 'webmail lento' e 'borda caiu'. Alerta vai para a sala Alertas infra no Matrix."))
+
 DASH_HOLANDA = dashboard(
     "lag0-holanda",
     "VPS ton-holanda · Tráfego, Cota & Quem Usou",

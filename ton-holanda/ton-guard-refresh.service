@@ -1,0 +1,9 @@
+[Unit]
+Description=Atualiza o IP publico da casa no allowlist do node_exporter
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ton-guard-refresh.sh
+Nice=10

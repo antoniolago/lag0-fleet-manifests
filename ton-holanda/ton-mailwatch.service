@@ -1,0 +1,9 @@
+[Unit]
+Description=Vigia da borda de mail (HAProxy -> Stalwart no overlay NetBird)
+After=network-online.target haproxy.service netbird.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ton-mailwatch.sh
+Nice=10

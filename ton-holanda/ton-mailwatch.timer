@@ -1,0 +1,11 @@
+[Unit]
+Description=Verifica a borda de mail a cada 2 minutos
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=10s
+Unit=ton-mailwatch.service
+
+[Install]
+WantedBy=timers.target

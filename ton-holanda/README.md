@@ -12,6 +12,8 @@ cota de tráfego, então precisamos saber **quanto** já foi e **quem** consumiu
 | `ton-traffic-exporter.timer` | a cada 30 s escreve `/var/lib/node_exporter/ton_traffic.prom` |
 | `vnstat` | acumulado diário/mensal do `eth0` em SQLite (imune a reboot e à retenção do Prometheus) |
 | `ton-guard.service` | tabela nft `inet ton_guard` que libera `:9100` só para a rede de casa e o CGNAT do NetBird |
+| `ton-guard-refresh.timer` | a cada 5 min reescreve `/etc/ton-guard-trusted.conf` com o IP público da casa e recarrega o `ton_guard` |
+| `ton-mailwatch.timer` | a cada 2 min testa a borda de mail (TLS 443/993, SMTP 25, peer do Stalwart) e reinicia o NetBird se o peer cair |
 | TLS autoassinado | `/etc/prometheus-node-exporter/{server.crt,server.key}`; o Prometheus raspa com `insecure_skip_verify` |
 
 ### Métricas publicadas (`ton_holanda_*`)
@@ -46,9 +48,55 @@ Sem `TON_QUOTA_BYTES`, o dashboard usa a variável `quota_gb` (padrão 1000 GB).
 
 ## Allowlist do `:9100`
 
-`/etc/ton-guard.nft` tem o set `trusted` com o IP público da casa (`189.6.244.241`).
-Se o IP mudar, edite o set e rode `systemctl reload ton-guard`.
+O set `trusted` da tabela `inet ton_guard` **não tem IP cravado**: ele é gerado por
+`/usr/local/bin/ton-guard.sh` a partir de `/etc/ton-guard-trusted.conf`, e o
+`ton-guard-refresh.timer` (5 min) mantém esse arquivo com o IP público atual da casa.
+O IP é descoberto pelo próprio NetBird — o endpoint público mais frequente entre os peers
+de casa em `netbird status --detail` (sem depender de serviço externo nem de IP fixo).
+Se nenhum candidato qualificar, o arquivo **não** é alterado: nunca abre para o mundo.
 O CGNAT do NetBird (`100.82.0.0/16`) continua liberado para diagnóstico pelo túnel.
+
+Motivo: em 10/dez/2026 o link da casa trocou de IP (`189.6.244.241` → `189.6.240.221`) e,
+como o valor estava cravado no nft, o Prometheus levou timeout por horas (`up{job="ton-holanda"}=0`)
+sem ninguém perceber — o painel apenas "parou".
+
+## Vigia da borda de mail (`ton-mailwatch.timer`)
+
+O HAProxy daqui é a borda de `mail.lag0.com.br` (25/465/587/993/443 → Stalwart no OKE, via
+overlay NetBird). Em 10/dez/2026 o cliente NetBird desta VPS perdeu o **Signal**, deixou de
+renegociar a conexão com o peer `stalwart-oci` e a rota `100.82.211.101` desapareceu:
+o HAProxy aceitava a conexão e fechava com **0 bytes**, então o browser via
+`TLS: unexpected eof` e o webmail (Bulwark) ficava em branco — sem erro em lugar nenhum.
+
+O vigia roda a cada 2 min e publica `ton_mail_edge_*` para o Prometheus:
+
+| métrica | o que prova |
+|---|---|
+| `https_ok` | handshake TLS em loopback com SNI `mail.lag0.com.br` (HAProxy → Stalwart) |
+| `smtp_ok` | banner `220` no `:25` (recebimento de e-mail) |
+| `imaps_ok` | handshake TLS no `:993` (clientes de e-mail) |
+| `peer_ok` | `100.82.211.101:443` alcançável pelo overlay |
+| `netbird_signal_ok` | cliente NetBird com Signal conectado |
+| `healed_total` | quantos restarts de NetBird o vigia já fez |
+| `ok` | borda saudável (HTTPS **e** SMTP) |
+
+Comportamento: se o peer sumir, reinicia o `netbird` (no máximo 1× a cada 10 min), re-testa
+e avisa na sala **Alertas infra** do Matrix — `🔧` quando recupera sozinho, `🚨` quando não
+recupera (throttle de 30 min), `✅` quando volta.
+
+O token do notificador fica em `/etc/ton-matrix/token` (root, 600) — não está no repo.
+Sem esse arquivo o vigia continua testando, mas não avisa.
+
+```bash
+# estado atual
+systemctl list-timers ton-mailwatch.timer
+tail -5 /var/log/ton-mailwatch.log
+cat /var/lib/node_exporter/ton_mailwatch.prom
+
+# prova de ponta a ponta (derruba e vê o vigia agir)
+systemctl stop netbird && systemctl start ton-mailwatch.service
+tail -3 /var/log/ton-mailwatch.log    # "reiniciando netbird" → "apos restart: tls=1 ..."
+```
 
 ## Lado Prometheus/Grafana (neste repo)
 
@@ -56,6 +104,7 @@ O CGNAT do NetBird (`100.82.0.0/16`) continua liberado para diagnóstico pelo t�
   O intervalo é 2 min de propósito: cada raspagem custa ~14 KB de **egress** da própria VPS.
 - `kube-prometheus-stack-ton/gen_dashboards.py` → dashboard `lag0-holanda`
   ("VPS ton-holanda · Tráfego, Cota & Quem Usou"), provisionado pelo ConfigMap `lag0-dashboards`.
+  A seção **Borda de mail** mostra `ton_mail_edge_*` (HTTPS, SMTP, IMAPS, peer, Signal, auto-heals).
 
 Depois de mexer no dashboard: `python3 gen_dashboards.py` e `kubectl apply -k kube-prometheus-stack-ton`.
 
