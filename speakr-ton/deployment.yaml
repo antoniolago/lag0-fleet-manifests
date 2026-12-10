@@ -65,6 +65,8 @@ spec:
               value: "false"
             - name: ASR_BASE_URL
               value: http://asr:9000
+            - name: DEFAULT_TRANSCRIPTION_LANGUAGE
+              value: pt
             - name: ASR_DIARIZE
               value: "false"
             - name: ASR_RETURN_SPEAKER_EMBEDDINGS
