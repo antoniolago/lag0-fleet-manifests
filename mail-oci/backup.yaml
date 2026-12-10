@@ -14,17 +14,10 @@ spec:
       template:
         spec:
           restartPolicy: Never
-          # O backup le o DataStore por hostPath, entao precisa rodar no MESMO no do
-          # Stalwart. nodeName cravado quebra silenciosamente quando o node pool troca
-          # de no (aconteceu em 10/dez/2026: o Job ficou Pending para sempre, apontando
-          # para o no que ja nao existia). Afinidade com o pod do Stalwart segue o pod.
-          affinity:
-            podAffinity:
-              requiredDuringSchedulingIgnoredDuringExecution:
-                - labelSelector:
-                    matchLabels:
-                      app.kubernetes.io/name: stalwart
-                  topologyKey: kubernetes.io/hostname
+          # O DataStore vive em PVC (nfs-csi), entao o backup NAO depende mais do no:
+          # le o mesmo volume do Stalwart e agenda em qualquer no agendavel.
+          # (Antes era hostPath + nodeName cravado, e o Job virou Pending eterno
+          # quando o node pool trocou o no em 10/dez/2026.)
           # O DNS publico de s3.lag0.com.br aponta para o Cloudflare; o rustfs
           # so responde no VIP do istio da casa, alcancado pelo overlay NetBird
           # (policy mail-backup-rustfs: grupo mail-edge -> 192.168.88.190:443).
@@ -100,13 +93,14 @@ spec:
                 - name: AWS_SECRET_ACCESS_KEY
                   valueFrom: { secretKeyRef: { name: rustfs-creds, key: secret-key } }
               volumeMounts:
-                - { name: data, mountPath: /data, readOnly: true }
+                - { name: data, mountPath: /data/data, readOnly: true } # subPath do StatefulSet
                 - { name: shared, mountPath: /shared }
           volumes:
             - name: shared
               emptyDir: {}
             - name: data
-              hostPath: { path: /var/lib/stalwart, type: Directory }
+              persistentVolumeClaim:
+                claimName: stalwart-data
             - name: netbird-state
               emptyDir: {}
             - name: tun

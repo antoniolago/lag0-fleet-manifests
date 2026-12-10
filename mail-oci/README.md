@@ -11,7 +11,7 @@ internet ───────────────────────�
                                                           ▼
                                           pow/stalwart-0  100.82.160.103  (OCI)
                                             listener https/smtp/imaps... com PROXY v2
-                                            DataStore RocksDB em /var/lib/stalwart (hostPath)
+                                            DataStore RocksDB em /var/lib/stalwart (PVC nfs-csi)
 relay de saída: direto para o MX do destinatário (egress 25 do OKE é liberado)
 ```
 
@@ -20,12 +20,25 @@ relay de saída: direto para o MX do destinatário (egress 25 do OKE é liberado
 - **Entrada**: `ton-holanda:25` é o MX. Sem PROXY protocol em todos os backends/listeners
   o Stalwart vê o IP do edge, bane por scan e derruba o HTTPS (ver `mail/README.md`).
 - **NetBird é obrigatório**: o edge alcança o pod pelo overlay (`vps-istio` → grupo
-  `mail-edge`). O peer **nao** tem IP fixo (identidade em hostPath: troca de no = peer novo = IP novo; em 10/dez/2026 foi `100.82.211.101` -> `100.82.160.103`) e o HAProxy aponta para ele —
-  se o peer mudar de IP, o mail para.
+  `mail-edge`). A identidade do peer está em PVC (`stalwart-netbird`), então reiniciar
+  o pod **mantém** o IP (`100.82.160.103`). Se um dia o PVC for recriado, o peer é novo
+  e o IP muda: o HAProxy da ton-holanda e o `socat` do `mail-gw` precisam acompanhar
+  (procedimento no README da ton-holanda).
 - **SSO**: Directory `Oidc` para `id.lag0.com.br` (Pocket ID). Se o Pocket ID (na casa)
   cair, o login da WebUI e do IMAP/SMTP caem junto.
-- **Storage**: `hostPath /var/lib/stalwart` no nó único. **Não usar oci-bv**: o block
-  volume mínimo é 50 GB e custa por GB.
+- **Storage**: dois PVCs `nfs-csi` no ns `mail` — `stalwart-data` (DataStore + logs,
+  montado com `subPath: data` e `subPath: logs`) e `stalwart-netbird` (identidade do
+  peer). O volume do NFS é o `nfs/nfs-pvc` (block volume `oci-bv` de 100 Gi que já
+  existia na casa do NFS), então os dados **não vivem no nó**: sobrevivem a upgrade
+  de node pool. Era `hostPath` até 10/dez/2026, quando o nó foi substituído e levou
+  o DataStore junto.
+- **RocksDB sobre NFS**: um único escritor (o pod do Stalwart), NFSv4.1 com locks —
+  funciona, mas é mais frágil que disco local em queda abrupta. O backup de 6 h no
+  rustfs continua sendo a rede de segurança; se aparecer corrupção, o caminho é
+  exportar/importar pelo próprio binário (`stalwart -e/-i`) ou trocar o DataStore.
+- **`hostAliases` para `id.lag0.com.br` → `192.168.88.190`**: com o DNS público o pod
+  pega o Cloudflare e o diretório OIDC não inicializa (`Store not configured`), e aí
+  o login do webmail/IMAP morre. O VIP interno é alcançado pelo overlay.
 
 ## Backup
 

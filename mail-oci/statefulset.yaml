@@ -18,13 +18,22 @@ spec:
         app.kubernetes.io/name: stalwart
         app.kubernetes.io/part-of: mail
     spec:
-      # Sem volume persistente pago (oci-bv custa por GB). O no e unico e tem
-      # disco local; a durabilidade vem do backup no rustfs (cronjob backup.yaml).
-      # RocksDB exige disco local de qualquer forma -- NFS corromperia.
+      # Dados e identidade do peer vivem em PVC (nfs-csi), nunca em hostPath:
+      # o volume do NFS e um block volume do OCI (nfs/nfs-pvc), entao sobrevive
+      # a troca de no do node pool -- em 10/dez/2026 o hostPath morreu com o no.
+      # O peer do NetBird em PVC tambem mantem o IP estavel, que o HAProxy da
+      # borda e o socat do mail-gw usam como backend.
       dnsConfig:
         options:
         - name: ndots
           value: "1"
+      # O diretorio OIDC (Pocket ID) tem de resolver para o VIP interno do istio,
+      # alcancado pelo overlay NetBird. Com o DNS publico o pod pega o Cloudflare
+      # e o diretorio nao inicializa ("Store not configured") -- login morre.
+      hostAliases:
+        - ip: 192.168.88.190
+          hostnames:
+            - id.lag0.com.br
       securityContext:
         fsGroup: 0
       containers:
@@ -83,6 +92,10 @@ spec:
               readOnly: true
             - name: data
               mountPath: /var/lib/stalwart
+              subPath: data
+            - name: data
+              mountPath: /var/log/stalwart
+              subPath: logs
           readinessProbe:
             httpGet:
               path: /healthz/ready
@@ -100,13 +113,11 @@ spec:
           configMap:
             name: stalwart-config
         - name: data
-          hostPath:
-            path: /var/lib/stalwart
-            type: DirectoryOrCreate
+          persistentVolumeClaim:
+            claimName: stalwart-data
         - name: netbird-state
-          hostPath:
-            path: /var/lib/netbird
-            type: DirectoryOrCreate
+          persistentVolumeClaim:
+            claimName: stalwart-netbird
         - name: tun
           hostPath:
             path: /dev/net/tun
