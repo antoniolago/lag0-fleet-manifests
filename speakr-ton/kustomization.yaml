@@ -6,3 +6,6 @@ resources:
   - pvc.yaml
   - deployment-asr.yaml
   - service-asr.yaml
+  - deployment.yaml
+  - service.yaml
+  - virtualservice.yaml

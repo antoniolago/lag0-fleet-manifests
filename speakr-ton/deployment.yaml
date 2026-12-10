@@ -56,6 +56,11 @@ spec:
                 secretKeyRef:
                   name: speakr-env
                   key: ADMIN_PASSWORD
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: speakr-env
+                  key: SECRET_KEY
             - name: ALLOW_REGISTRATION
               value: "false"
             - name: ASR_BASE_URL
