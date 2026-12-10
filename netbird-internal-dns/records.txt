@@ -18,7 +18,6 @@ harbor-ton.lag0.com.br istio-ton.lag0.com.br
 hermes-desktop.lag0.com.br istio-ton.lag0.com.br
 hermes-gw.lag0.com.br istio-ton.lag0.com.br
 hermes.lag0.com.br istio-ton.lag0.com.br
-id.gaardtown.lag0.com.br istio-ton.lag0.com.br
 id.lag0.com.br istio-ton.lag0.com.br
 immich-ts.lag0.com.br istio-ton.lag0.com.br
 immich.lag0.com.br istio-ton.lag0.com.br
@@ -34,8 +33,8 @@ navidrome.lag0.com.br istio-ton.lag0.com.br
 netbird.lag0.com.br istio-ton.lag0.com.br
 nomad.lag0.com.br istio-ton.lag0.com.br
 outline.lag0.com.br istio-ton.lag0.com.br
+parcelio.lag0.com.br istio-ton.lag0.com.br
 phpldapadmin.lag0.com.br istio-ton.lag0.com.br
-productivity.lag0.com.br istio-ton.lag0.com.br
 proxmox.lag0.com.br istio-ton.lag0.com.br
 rancher.lag0.com.br istio-ton.lag0.com.br
 romm.lag0.com.br istio-ton.lag0.com.br
@@ -47,8 +46,10 @@ seafile.lag0.com.br istio-ton.lag0.com.br
 selenium.lag0.com.br istio-ton.lag0.com.br
 signoz.lag0.com.br istio-ton.lag0.com.br
 slskd.lag0.com.br istio-ton.lag0.com.br
+speakr.lag0.com.br istio-ton.lag0.com.br
 ssl-ldap.lag0.com.br istio-ton.lag0.com.br
 tabs.lag0.com.br istio-ton.lag0.com.br
+tibia.lag0.com.br istio-ton.lag0.com.br
 vaultwarden-masterless-demo-kc.lag0.com.br istio-ton.lag0.com.br
 vaultwarden-masterless-demo.lag0.com.br istio-ton.lag0.com.br
 vks.lag0.com.br istio-ton.lag0.com.br
