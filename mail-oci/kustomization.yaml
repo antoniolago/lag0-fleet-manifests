@@ -6,5 +6,8 @@ resources:
   - configmap.yaml
   - service.yaml
   - pvc.yaml
+  - postgres.yaml
   - statefulset.yaml
   - backup.yaml
+# migration-to-postgres.yaml e' Job de uso unico (ja executado em 10/dez/2026);
+# fica no diretorio como documentacao executavel, fora do kustomize.

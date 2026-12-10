@@ -14,10 +14,10 @@ spec:
       template:
         spec:
           restartPolicy: Never
-          # O DataStore vive em PVC (nfs-csi), entao o backup NAO depende mais do no:
-          # le o mesmo volume do Stalwart e agenda em qualquer no agendavel.
-          # (Antes era hostPath + nodeName cravado, e o Job virou Pending eterno
-          # quando o node pool trocou o no em 10/dez/2026.)
+          # O DataStore agora e PostgreSQL (sts stalwart-postgres). Backup logico
+          # (pg_dump -Fc) e nao tar do volume: dump consistente, restauravel num
+          # Postgres limpo e independente do layout de arquivos do NFS.
+          #
           # O DNS publico de s3.lag0.com.br aponta para o Cloudflare; o rustfs
           # so responde no VIP do istio da casa, alcancado pelo overlay NetBird
           # (policy mail-backup-rustfs: grupo mail-edge -> 192.168.88.190:443).
@@ -63,7 +63,8 @@ spec:
                 - { name: tun, mountPath: /dev/net/tun }
                 - { name: shared, mountPath: /shared }
             - name: backup
-              image: alpine:3.20
+              # pg_dump da MESMA major version do servidor (16).
+              image: postgres:16-alpine
               command:
                 - sh
                 - -c
@@ -71,7 +72,7 @@ spec:
                   set -eu
                   touch_done() { touch /shared/done; }
                   trap touch_done EXIT
-                  apk add --no-cache tar aws-cli >/dev/null 2>&1
+                  apk add --no-cache aws-cli >/dev/null 2>&1
                   # espera o overlay instalar a rota ate o VIP do istio
                   for i in $(seq 1 30); do
                     if nc -z -w 3 s3.lag0.com.br 443 2>/dev/null; then break; fi
@@ -79,28 +80,40 @@ spec:
                   done
                   nc -z -w 3 s3.lag0.com.br 443 || { echo "overlay sem rota para o rustfs"; exit 1; }
                   TS=$(date -u +%Y%m%d-%H%M)
-                  TAR="/tmp/stalwart-$TS.tgz"
-                  tar czf "$TAR" -C /data .
-                  echo "local: $(du -h "$TAR" | cut -f1)"
-                  aws --endpoint-url https://s3.lag0.com.br s3 cp "$TAR" "s3://backups/mail/stalwart-$TS.tgz"
+                  DUMP="/tmp/stalwart-$TS.dump"
+                  pg_dump -h stalwart-postgres.mail.svc.cluster.local -U stalwart \
+                    --format=custom --no-owner --no-privileges -f "$DUMP" stalwart
+                  echo "local: $(du -h "$DUMP" | cut -f1)"
+                  aws --endpoint-url https://s3.lag0.com.br s3 cp "$DUMP" "s3://backups/mail/pg/stalwart-$TS.dump"
+                  echo "--- retencao (28 mais recentes) ---"
+                  TOTAL=$(aws --endpoint-url https://s3.lag0.com.br s3 ls s3://backups/mail/pg/ | grep -c 'stalwart-.*\.dump$' || true)
+                  if [ "${TOTAL:-0}" -gt 28 ]; then
+                    DEL=$((TOTAL-28))
+                    aws --endpoint-url https://s3.lag0.com.br s3 ls s3://backups/mail/pg/ \
+                      | awk '{print $4}' | grep '^stalwart-.*\.dump$' | sort | head -n "$DEL" \
+                      | while read -r f; do
+                          aws --endpoint-url https://s3.lag0.com.br s3 rm "s3://backups/mail/pg/$f"
+                        done
+                  fi
                   echo "--- ultimos backups no rustfs:"
-                  aws --endpoint-url https://s3.lag0.com.br s3 ls s3://backups/mail/ | tail -5
+                  aws --endpoint-url https://s3.lag0.com.br s3 ls s3://backups/mail/pg/ | tail -5
                   touch /shared/done
               env:
                 - { name: AWS_DEFAULT_REGION, value: "us-east-1" }
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: stalwart-postgres, key: password } }
                 - name: AWS_ACCESS_KEY_ID
                   valueFrom: { secretKeyRef: { name: rustfs-creds, key: access-key } }
                 - name: AWS_SECRET_ACCESS_KEY
                   valueFrom: { secretKeyRef: { name: rustfs-creds, key: secret-key } }
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 512Mi }
               volumeMounts:
-                - { name: data, mountPath: /data/data, readOnly: true } # subPath do StatefulSet
                 - { name: shared, mountPath: /shared }
           volumes:
             - name: shared
               emptyDir: {}
-            - name: data
-              persistentVolumeClaim:
-                claimName: stalwart-data
             - name: netbird-state
               emptyDir: {}
             - name: tun

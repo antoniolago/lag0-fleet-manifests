@@ -4,5 +4,8 @@ metadata:
   name: stalwart-config
   namespace: mail
 data:
+  # O config.json carrega SO o DataStore: o resto da configuracao vive dentro dele.
+  # Trocado de RocksDB para PostgreSQL em 10/dez/2026 (export/import do binario --
+  # ver migration-to-postgres.yaml). A senha vem de env/Secret, nunca do ConfigMap.
   config.json: |
-    {"@type":"RocksDb","path":"/var/lib/stalwart/"}
+    {"@type":"PostgreSql","host":"stalwart-postgres.mail.svc.cluster.local","port":5432,"database":"stalwart","authUsername":"stalwart","authSecret":{"@type":"EnvironmentVariable","variableName":"STALWART_DB_PASSWORD"},"poolMaxConnections":32}

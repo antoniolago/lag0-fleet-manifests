@@ -1,0 +1,137 @@
+# PostgreSQL como DataStore do Stalwart (substitui o RocksDB).
+#
+# Por que: RocksDB exige um unico processo com o diretorio aberto e e fragil numa
+# queda abrupta (o DataStore ficou em NFS justamente por isso, mas o risco de
+# recuperacao continua). Com PostgreSQL o Stalwart fala com um servidor comum pela
+# rede, o dado tem checksums, backup logico (pg_dump) e o caminho para mais de um
+# no no mail fica aberto.
+#
+# O pod roda como uid 70 (usuario `postgres` da imagem alpine) e o PVC vive no
+# nfs-csi (server in-cluster, volume oci-bv por tras). O initContainer root acerta
+# dono/modo do PGDATA, porque o nfs-csi nao aplica fsGroup.
+apiVersion: v1
+kind: Service
+metadata:
+  name: stalwart-postgres-headless
+  namespace: mail
+  labels:
+    app.kubernetes.io/name: stalwart-postgres
+    app.kubernetes.io/part-of: mail
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: stalwart-postgres
+  ports:
+    - { name: postgres, port: 5432, targetPort: postgres }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: stalwart-postgres
+  namespace: mail
+  labels:
+    app.kubernetes.io/name: stalwart-postgres
+    app.kubernetes.io/part-of: mail
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: stalwart-postgres
+  ports:
+    - { name: postgres, port: 5432, targetPort: postgres }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: stalwart-postgres
+  namespace: mail
+  labels:
+    app.kubernetes.io/name: stalwart-postgres
+    app.kubernetes.io/part-of: mail
+spec:
+  serviceName: stalwart-postgres-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: stalwart-postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: stalwart-postgres
+        app.kubernetes.io/part-of: mail
+    spec:
+      terminationGracePeriodSeconds: 60
+      initContainers:
+        # O nfs-csi monta o volume como root e nao aplica fsGroup; o PGDATA precisa
+        # ser do uid 70 com modo 0700, senao o initdb recusa ("invalid permissions").
+        - name: fix-permissions
+          image: alpine:3.20
+          securityContext:
+            runAsUser: 0
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -eu
+              mkdir -p /var/lib/postgresql/data/pgdata
+              chown -R 70:70 /var/lib/postgresql/data
+              chmod 700 /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 70
+            runAsGroup: 70
+            allowPrivilegeEscalation: false
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          env:
+            - { name: POSTGRES_DB, value: stalwart }
+            - { name: POSTGRES_USER, value: stalwart }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - { name: POSTGRES_INITDB_ARGS, value: "--data-checksums" }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: stalwart-postgres
+                  key: password
+          args:
+            - postgres
+            # NFS nao garante flush na ordem de um disco local; manter fsync e
+            # full_page_writes no default seguro em vez de ganhar performance.
+            - -c
+            - fsync=on
+            - -c
+            - full_page_writes=on
+            - -c
+            - shared_buffers=128MB
+            - -c
+            - max_connections=100
+            - -c
+            - log_min_duration_statement=2000
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U stalwart -d stalwart -h 127.0.0.1"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U stalwart -d stalwart -h 127.0.0.1"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            failureThreshold: 5
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        storageClassName: nfs-csi
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 20Gi

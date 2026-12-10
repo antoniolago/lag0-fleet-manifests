@@ -23,6 +23,10 @@ spec:
       # a troca de no do node pool -- em 10/dez/2026 o hostPath morreu com o no.
       # O peer do NetBird em PVC tambem mantem o IP estavel, que o HAProxy da
       # borda e o socat do mail-gw usam como backend.
+      #
+      # DataStore: PostgreSQL (StatefulSet stalwart-postgres, PVC no nfs-csi).
+      # O volume `stalwart-data` continua montado apenas como rollback do RocksDB
+      # antigo (e para os logs); o Stalwart nao escreve mais nele.
       dnsConfig:
         options:
         - name: ndots
@@ -80,6 +84,14 @@ spec:
           env:
             - name: STALWART_LOG_LEVEL
               value: info
+            # Senha do DataStore PostgreSQL. O config.json referencia esta env
+            # (authSecret EnvironmentVariable), entao trocar a senha e' mudar o
+            # Secret + reiniciar o pod -- sem tocar em ConfigMap.
+            - name: STALWART_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: stalwart-postgres
+                  key: password
           resources:
             requests:
               cpu: 100m

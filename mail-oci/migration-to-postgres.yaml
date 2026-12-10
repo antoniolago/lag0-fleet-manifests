@@ -1,0 +1,69 @@
+# Migracao do DataStore: RocksDB -> PostgreSQL (Stalwart 1.x).
+#
+# Uso único (`kubectl apply -f mail-oci/migration-to-postgres.yaml`), com o
+# StatefulSet do Stalwart em `--replicas=0`:
+#
+#   1. `stalwart --export` le o RocksDB parado e escreve um dump por familia
+#      (data, registry, blob, changelog, queue, report, ...). Export de servidor
+#      rodando e' invalido ("um RocksDB aberto nao abre em outro processo").
+#   2. `stalwart --import` com a config nova escreve tudo no PostgreSQL.
+#
+# O dump sai em emptyDir porque export e import acontecem no MESMO pod; nenhum
+# dado do mail depende desse diretorio. Se o Job falhar no meio, e' seguro
+# reexecuta-lo (o alvo tem de estar vazio: apague o banco antes de repetir).
+#
+# O volume `stalwart-data` mantem o DataStore antigo intacto para rollback.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-to-postgres
+  namespace: mail
+  labels:
+    app.kubernetes.io/part-of: mail
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: mail
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: stalwartlabs/stalwart:v1.1.1
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PGPASS
+              valueFrom:
+                secretKeyRef:
+                  name: stalwart-postgres
+                  key: password
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -eu
+              printf '%s' '{"@type":"RocksDb","path":"/var/lib/stalwart/"}' > /tmp/old.json
+              printf '%s' "{\"@type\":\"PostgreSql\",\"host\":\"stalwart-postgres.mail.svc.cluster.local\",\"port\":5432,\"database\":\"stalwart\",\"authUsername\":\"stalwart\",\"authSecret\":{\"@type\":\"Value\",\"secret\":\"$PGPASS\"}}" > /tmp/new.json
+              echo "== origem (RocksDB):"
+              ls -1 /var/lib/stalwart | wc -l
+              echo "== export"
+              stalwart --config /tmp/old.json --export /tmp/dump
+              ls -lh /tmp/dump
+              echo "== import (PostgreSQL)"
+              stalwart --config /tmp/new.json --import /tmp/dump
+              echo MIGRATION_OK
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/stalwart
+              subPath: data
+              # RW mesmo sendo so leitura de dados: o RocksDB abre o LOG em modo
+              # append no startup e falha com "Read-only file system" se o volume
+              # for montado readOnly.
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: stalwart-data
