@@ -14,7 +14,17 @@ spec:
       template:
         spec:
           restartPolicy: Never
-          nodeName: 10.0.1.237
+          # O backup le o DataStore por hostPath, entao precisa rodar no MESMO no do
+          # Stalwart. nodeName cravado quebra silenciosamente quando o node pool troca
+          # de no (aconteceu em 10/dez/2026: o Job ficou Pending para sempre, apontando
+          # para o no que ja nao existia). Afinidade com o pod do Stalwart segue o pod.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: stalwart
+                  topologyKey: kubernetes.io/hostname
           # O DNS publico de s3.lag0.com.br aponta para o Cloudflare; o rustfs
           # so responde no VIP do istio da casa, alcancado pelo overlay NetBird
           # (policy mail-backup-rustfs: grupo mail-edge -> 192.168.88.190:443).

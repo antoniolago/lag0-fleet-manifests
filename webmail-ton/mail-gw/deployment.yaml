@@ -58,7 +58,7 @@ spec:
           image: alpine/socat:1.8.0.0
           args:
             - TCP-LISTEN:443,fork,reuseaddr,nodelay
-            - TCP:100.82.211.101:443,nodelay
+            - TCP:100.82.160.103:443,nodelay
           ports:
             - { name: https, containerPort: 443 }
           resources:

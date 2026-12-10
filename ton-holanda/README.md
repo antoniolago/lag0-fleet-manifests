@@ -64,7 +64,7 @@ sem ninguém perceber — o painel apenas "parou".
 
 O HAProxy daqui é a borda de `mail.lag0.com.br` (25/465/587/993/443 → Stalwart no OKE, via
 overlay NetBird). Em 10/dez/2026 o cliente NetBird desta VPS perdeu o **Signal**, deixou de
-renegociar a conexão com o peer `stalwart-oci` e a rota `100.82.211.101` desapareceu:
+renegociar a conexão com o peer `stalwart-oci` e a rota ao peer desapareceu:
 o HAProxy aceitava a conexão e fechava com **0 bytes**, então o browser via
 `TLS: unexpected eof` e o webmail (Bulwark) ficava em branco — sem erro em lugar nenhum.
 
@@ -75,7 +75,7 @@ O vigia roda a cada 2 min e publica `ton_mail_edge_*` para o Prometheus:
 | `https_ok` | handshake TLS em loopback com SNI `mail.lag0.com.br` (HAProxy → Stalwart) |
 | `smtp_ok` | banner `220` no `:25` (recebimento de e-mail) |
 | `imaps_ok` | handshake TLS no `:993` (clientes de e-mail) |
-| `peer_ok` | `100.82.211.101:443` alcançável pelo overlay |
+| `peer_ok` | IP do backend `server stalwart` do `haproxy.cfg` alcançável pelo overlay |
 | `netbird_signal_ok` | cliente NetBird com Signal conectado |
 | `healed_total` | quantos restarts de NetBird o vigia já fez |
 | `ok` | borda saudável (HTTPS **e** SMTP) |
@@ -97,6 +97,30 @@ cat /var/lib/node_exporter/ton_mailwatch.prom
 systemctl stop netbird && systemctl start ton-mailwatch.service
 tail -3 /var/log/ton-mailwatch.log    # "reiniciando netbird" → "apos restart: tls=1 ..."
 ```
+
+### Quando o peer do Stalwart troca de IP
+
+A identidade NetBird do Stalwart vive em `hostPath` (`/var/lib/netbird`) no nó do OCI: se
+o pod muda de nó — upgrade do node pool, despejo, recriação — o peer é **novo** e recebe
+outro IP. Em 10/dez/2026 isso aconteceu (`100.82.211.101` → `100.82.160.103`) e o mail
+ficou fora até alguém apontar o HAProxy para o IP certo.
+
+```bash
+# 1. IP atual do peer (do pod do mail, cluster oci-lag0)
+kubectl --context oci-lag0 -n mail exec stalwart-0 -c netbird -- netbird status | grep "NetBird IP"
+# 2. borda: trocar o backend e recarregar
+ssh root@88.216.187.80 'sed -i "s|\(server stalwart \).*:\\([0-9]*\) send-proxy-v2|\1<NOVO-IP>:\2 send-proxy-v2|" \
+  /etc/haproxy/haproxy.cfg && haproxy -c -f /etc/haproxy/haproxy.cfg && systemctl reload haproxy'
+# 3. caminho do pod (admin/connector/caldav): socat do mail-gw, no repo webmail-ton/mail-gw/deployment.yaml
+kubectl patch deploy mail-gw -n mail-gw --type=json \
+  -p='[{"op":"replace","path":"/spec/template/spec/containers/1/args/1","value":"TCP:<NOVO-IP>:443,nodelay"}]'
+# 4. prove
+curl -sS -o /dev/null -w '%{http_code}\n' https://mail.lag0.com.br/jmap/session   # 200
+```
+
+O vigia (`ton-mailwatch`) lê o IP direto do `haproxy.cfg`, então ele nunca fica testando um
+endereço morto. O fix estrutural é tirar `/var/lib/netbird` do `hostPath` (PVC `oci-bv`) para
+o peer sobreviver à troca de nó — enquanto for hostPath, esta seção é obrigatória.
 
 ## Lado Prometheus/Grafana (neste repo)
 

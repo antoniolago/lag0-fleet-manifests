@@ -106,7 +106,7 @@ Consequência prática: cada request do webmail custa ~1,2 s no browser de casa.
 - ns próprio `mail-gw` com `pod-security.kubernetes.io/enforce=privileged` — o
   client NetBird precisa de `/dev/net/tun` e `privileged`. O ns `webmail` fica em
   `baseline` de propósito (é internet-facing).
-- `socat` L4 em 443 → `100.82.211.101:443` (peer `stalwart-oci`). Não termina
+- `socat` L4 em 443 → `<ip-atual-do-peer-stalwart>:443` (peer `stalwart-oci`). Não termina
   TLS: SNI e certificado continuam `mail.lag0.com.br`.
 - ClusterIP fixo `10.253.243.200` + `hostAliases` no bulwark.
 - Só agenda em `worker-0`/`worker-1`: o `worker-2` (Ubuntu) não tem

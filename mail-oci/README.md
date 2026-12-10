@@ -9,7 +9,7 @@ internet ───────────────────────�
                   HAProxy, send-proxy-v2                  │
                                                           │ WireGuard (NetBird, 100.82.0.0/16)
                                                           ▼
-                                          pow/stalwart-0  100.82.211.101  (OCI)
+                                          pow/stalwart-0  100.82.160.103  (OCI)
                                             listener https/smtp/imaps... com PROXY v2
                                             DataStore RocksDB em /var/lib/stalwart (hostPath)
 relay de saída: direto para o MX do destinatário (egress 25 do OKE é liberado)
@@ -20,7 +20,7 @@ relay de saída: direto para o MX do destinatário (egress 25 do OKE é liberado
 - **Entrada**: `ton-holanda:25` é o MX. Sem PROXY protocol em todos os backends/listeners
   o Stalwart vê o IP do edge, bane por scan e derruba o HTTPS (ver `mail/README.md`).
 - **NetBird é obrigatório**: o edge alcança o pod pelo overlay (`vps-istio` → grupo
-  `mail-edge`). O peer tem IP fixo (`100.82.211.101`) e o HAProxy aponta para ele —
+  `mail-edge`). O peer **nao** tem IP fixo (identidade em hostPath: troca de no = peer novo = IP novo; em 10/dez/2026 foi `100.82.211.101` -> `100.82.160.103`) e o HAProxy aponta para ele —
   se o peer mudar de IP, o mail para.
 - **SSO**: Directory `Oidc` para `id.lag0.com.br` (Pocket ID). Se o Pocket ID (na casa)
   cair, o login da WebUI e do IMAP/SMTP caem junto.

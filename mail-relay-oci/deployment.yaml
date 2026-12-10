@@ -53,7 +53,7 @@ spec:
             - { name: POSTFIX_myorigin, value: "lag0.com.br" }
             - { name: POSTFIX_mydestination, value: "" }
             # so o Stalwart (peer fixo da borda) pode relayar; antes era 100.82.0.0/16
-            - { name: POSTFIX_mynetworks, value: "100.82.211.101/32,127.0.0.0/8" }
+            - { name: POSTFIX_mynetworks, value: "100.82.160.103/32,127.0.0.0/8" }
             # exige TLS nas entregas de saida (defer em vez de texto claro)
             - { name: POSTFIX_smtp_tls_security_level, value: "encrypt" }
             - { name: POSTFIX_smtp_tls_mandatory_protocols, value: ">=TLSv1.2" }

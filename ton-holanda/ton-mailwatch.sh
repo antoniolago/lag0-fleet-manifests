@@ -12,7 +12,9 @@
 # Publica metricas para o node_exporter (textfile) e para o Grafana.
 set -uo pipefail
 
-PEER_IP=${PEER_IP:-100.82.211.101}
+# O IP do peer do Stalwart NAO e fixo: quando o pod troca de no, o NetBird cria uma
+# identidade nova e outro IP. Fonte de verdade = o backend que o HAProxy usa hoje.
+PEER_IP=${PEER_IP:-$(awk '/^[[:space:]]*server stalwart /{split($3,a,":"); print a[1]; exit}' /etc/haproxy/haproxy.cfg 2>/dev/null)}
 SNI=${SNI:-mail.lag0.com.br}
 STATE_DIR=/var/lib/ton-mailwatch
 STATE_FILE=$STATE_DIR/state
