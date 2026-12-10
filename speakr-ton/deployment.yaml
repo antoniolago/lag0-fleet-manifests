@@ -15,8 +15,6 @@ spec:
       labels:
         app: speakr
     spec:
-      imagePullSecrets:
-        - name: regcred
       containers:
         - name: speakr
           image: learnedmachine/speakr:lite
