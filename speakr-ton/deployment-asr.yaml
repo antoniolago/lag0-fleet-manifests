@@ -33,7 +33,7 @@ spec:
             - name: BATCH_SIZE
               value: "1"
             - name: PRELOAD_MODEL
-              value: large-v3
+              value: large-v3-turbo
             - name: CACHE_DIR
               value: /models
             - name: HF_HOME
