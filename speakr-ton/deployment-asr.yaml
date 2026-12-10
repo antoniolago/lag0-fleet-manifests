@@ -70,11 +70,11 @@ spec:
             failureThreshold: 4
           resources:
             requests:
-              cpu: "3"
-              memory: 6Gi
+              cpu: 500m
+              memory: 4Gi
             limits:
               cpu: "6"
-              memory: 18Gi
+              memory: 7Gi
       volumes:
         - name: models
           persistentVolumeClaim:
