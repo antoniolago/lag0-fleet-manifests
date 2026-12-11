@@ -17,9 +17,12 @@ spec:
   targetNamespace: pocket-id
   install:
     createNamespace: true
+  # A migração v2->v3 roda uma vez e baixa a ferramenta do GitHub. Com os 5m
+  # padrão o Helm fazia rollback no meio da migração e deixava o banco dirty.
+  timeout: 30m
   upgrade:
     remediation:
-      retries: 3
+      retries: 0
   interval: 30m
   # A v3 precisa de /tmp gravável (baixa a ferramenta de upgrade do banco) e
   # de /app/cache. O chart não expõe extraVolumes, então injetamos emptyDirs.
