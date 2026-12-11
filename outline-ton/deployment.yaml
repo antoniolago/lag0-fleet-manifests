@@ -144,8 +144,8 @@ spec:
             periodSeconds: 10
           resources:
             requests:
-              cpu: 300m
-              memory: 768Mi
+              cpu: 800m
+              memory: 384Mi
             limits:
               cpu: 2
               memory: 2Gi

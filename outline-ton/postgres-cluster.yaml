@@ -17,8 +17,8 @@ spec:
         name: outline-pg-credentials
   resources:
     requests:
-      cpu: 200m
-      memory: 512Mi
+      cpu: 150m
+      memory: 384Mi
     limits:
       cpu: 1
       memory: 1Gi

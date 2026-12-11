@@ -48,12 +48,14 @@ spec:
               mountPath: /config
             - name: tracking-sock
               mountPath: /run/parcelio
+            - name: tmp
+              mountPath: /tmp
           startupProbe:
             httpGet:
               path: /healthz
               port: 4000
-              failureThreshold: 15
-              periodSeconds: 10
+            failureThreshold: 15
+            periodSeconds: 10
           readinessProbe:
             httpGet:
               path: /api/status
@@ -68,7 +70,7 @@ spec:
             periodSeconds: 20
           resources:
             requests:
-              cpu: 100m
+              cpu: 25m
               memory: 256Mi
             limits:
               cpu: 500m
@@ -83,8 +85,6 @@ spec:
               drop: ["ALL"]
             seccompProfile:
               type: RuntimeDefault
-          tmpfs:
-            - /tmp:size=64m,mode=1777
 
         - name: parcelio-tracking
           image: ghcr.io/amarbego/parcelio-tracking:v0.10.3
@@ -110,6 +110,10 @@ spec:
           volumeMounts:
             - name: tracking-sock
               mountPath: /run/parcelio
+            - name: tmp
+              mountPath: /tmp
+            - name: run-lock
+              mountPath: /run/lock
           resources:
             requests:
               cpu: 50m
@@ -127,11 +131,8 @@ spec:
               drop: ["ALL"]
             seccompProfile:
               type: RuntimeDefault
-          tmpfs:
-            - /tmp:size=64m,mode=1777
-            - /run/lock:size=1m,mode=0755
-          terminationGracePeriodSeconds: 30
 
+      terminationGracePeriodSeconds: 30
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -141,5 +142,11 @@ spec:
             claimName: parcelio-config
         - name: tracking-sock
           emptyDir: {}
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: run-lock
+          emptyDir:
+            sizeLimit: 1Mi
       # Note: Networking done via multus/CNI + NetworkPolicy below
       # (replaces the compose's CAP_NET_ADMIN iptables firewall)

@@ -47,8 +47,8 @@ spec:
           containerPort: 3306
         resources:
           requests:
-            cpu: 50m
-            memory: 512Mi
+            cpu: 25m
+            memory: 384Mi
             ephemeral-storage: 1Gi
           limits:
             cpu: 1000m
