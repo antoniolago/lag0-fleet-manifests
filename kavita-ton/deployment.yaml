@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
       - name: kavita
-        image: jvmilazz0/kavita:nightly-0.9.0.13
+        image: jvmilazz0/kavita:nightly-0.9.1.29
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 5000
