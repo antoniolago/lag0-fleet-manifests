@@ -34,7 +34,7 @@ spec:
     env:
       FLUXER_SSO_ALLOW_PRIVATE_ADDRESSES: "true"
     image:
-      tag: v1
+      tag: 2026.1211.21323
     livekit:
       enabled: false
     postgres:
