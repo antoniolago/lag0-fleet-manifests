@@ -310,6 +310,9 @@
 						},
 						"FLUXER_VAPID_PRIVATE_KEY": {
 							"type": ["string", "null"]
+						},
+						"FLUXER_ADDRESS_HASH_SECRET": {
+							"type": ["string", "null"]
 						}
 					},
 					"additionalProperties": false

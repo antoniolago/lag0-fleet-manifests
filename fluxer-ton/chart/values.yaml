@@ -54,6 +54,7 @@ secrets:
     FLUXER_LIVEKIT_API_SECRET: ""
     FLUXER_VAPID_PUBLIC_KEY: ""
     FLUXER_VAPID_PRIVATE_KEY: ""
+    FLUXER_ADDRESS_HASH_SECRET: ""
   extra: {}
 
 env: {}
