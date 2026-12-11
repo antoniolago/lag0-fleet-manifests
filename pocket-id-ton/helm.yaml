@@ -21,6 +21,34 @@ spec:
     remediation:
       retries: 3
   interval: 30m
+  # A v3 precisa de /tmp gravável (baixa a ferramenta de upgrade do banco) e
+  # de /app/cache. O chart não expõe extraVolumes, então injetamos emptyDirs.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: StatefulSet
+              name: pocket-id
+            patch: |-
+              apiVersion: apps/v1
+              kind: StatefulSet
+              metadata:
+                name: pocket-id
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: pocket-id
+                        volumeMounts:
+                          - name: tmp
+                            mountPath: /tmp
+                          - name: cache
+                            mountPath: /app/cache
+                    volumes:
+                      - name: tmp
+                        emptyDir: {}
+                      - name: cache
+                        emptyDir: {}
   chart:
     spec:
       chart: pocket-id
@@ -28,7 +56,7 @@ spec:
         kind: HelmRepository
         name: pocket-id
         namespace: pocket-id
-      version: 2.2.2
+      version: 2.3.1
       interval: 12h
   values:
     host: "id.lag0.com.br"
@@ -42,7 +70,13 @@ spec:
       type: database
     pocketID:
       image:
-        tag: v2.19.3
+        tag: v3.0.0
+      # A imagem v3 roda como 65532 e não ajusta dono de /app/data. O PVC é
+      # 1000:1000, então mantemos o antigo PUID:PGID (documentado no guia v3).
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
     persistence:
       data:
         enabled: true
@@ -61,7 +95,7 @@ spec:
         path: /healthz
         port: http
       timeoutSeconds: 5
-      failureThreshold: 30
+      failureThreshold: 60
       periodSeconds: 10
     ingress:
       enabled: false
