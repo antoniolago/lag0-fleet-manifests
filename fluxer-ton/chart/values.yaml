@@ -15,7 +15,7 @@ clusterDomain: cluster.local
 clusterChecks: true
 
 image:
-  repository: ghcr.io/fluxerapp/fluxer
+  registry: ghcr.io/fluxerapp
   tag: v1
   pullPolicy: Always
   tags: {}
