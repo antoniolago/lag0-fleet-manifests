@@ -33,8 +33,11 @@ spec:
     clusterChecks: false
     env:
       FLUXER_SSO_ALLOW_PRIVATE_ADDRESSES: "true"
+    # v1 = arquitetura de serviços separados usada por este chart local.
+    # A release 2026.x é imagem única e exige FLUXER_ADDRESS_HASH_SECRET:
+    # só sobe junto com a migração para o chart OCI oficial (ghcr.io/fluxerapp/charts).
     image:
-      tag: 2026.1211.21323
+      tag: v1
     livekit:
       enabled: false
     postgres:

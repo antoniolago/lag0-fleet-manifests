@@ -16,7 +16,7 @@ clusterChecks: true
 
 image:
   repository: ghcr.io/fluxerapp/fluxer
-  tag: 2026.1211.21323
+  tag: v1
   pullPolicy: Always
   tags: {}
   digests: {}
