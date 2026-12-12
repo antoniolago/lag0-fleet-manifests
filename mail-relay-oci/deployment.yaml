@@ -52,8 +52,12 @@ spec:
             - { name: POSTFIX_myhostname, value: "relay.lag0.com.br" }
             - { name: POSTFIX_myorigin, value: "lag0.com.br" }
             - { name: POSTFIX_mydestination, value: "" }
-            # so o Stalwart (peer fixo da borda) pode relayar; antes era 100.82.0.0/16
-            - { name: POSTFIX_mynetworks, value: "100.82.160.103/32,127.0.0.0/8" }
+            # O Stalwart entrega pelo ClusterIP deste Service, entao o IP de origem e o
+            # do pod (10.244.x), nao o peer do overlay: fixar IP de peer quebra a cada
+            # recreate. Aceita a malha de pods + o peer atual do Stalwart no overlay
+            # (safety net) + loopback; ALLOWED_SENDER_DOMAINS e reject_unauth_destination
+            # seguem valendo.
+            - { name: POSTFIX_mynetworks, value: "10.244.0.0/16,100.82.160.103/32,127.0.0.0/8" }
             # exige TLS nas entregas de saida (defer em vez de texto claro)
             - { name: POSTFIX_smtp_tls_security_level, value: "encrypt" }
             - { name: POSTFIX_smtp_tls_mandatory_protocols, value: ">=TLSv1.2" }
