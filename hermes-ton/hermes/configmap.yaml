@@ -54,6 +54,19 @@ data:
     # Para onde este agente chama os outros. O token é o SEU token de chamador (o peer
     # do outro lado precisa tê-lo na própria A2A_PEER_TOKENS) e vem do Vaultwarden/VKS.
     a2a_agents:
+      ton-yoga:
+        # The laptop: published by the hub router like the others (LAN at home,
+        # netbird when it roams). Its A2A_PEER_TOKENS already lists this agent's
+        # caller token, so nothing else has to be provisioned on the cluster side.
+        url: "http://hermes-hub.hermes.svc.cluster.local:8080/a2a/yoga"
+        timeout: 240
+        capabilities:
+        - laptop
+        - arquivos-locais
+        - mobilidade
+        auth:
+          type: bearer
+          token: ${A2A_TOKEN_TON_CLUSTER}
       ton-desktop:
         # In-cluster call: straight to the hub router Service, skipping the ingress
         # gateway. The public entry point (/a2a/*) is Pocket-ID gated, and a pod has

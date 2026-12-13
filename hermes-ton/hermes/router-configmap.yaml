@@ -71,6 +71,14 @@ data:
             server 100.82.94.105:9900 backup;
         }
 
+        # ton-yoga: the laptop, on the home LAN while it is at home (primary) and on
+        # the mesh otherwise (backup). Same pairing shape as the others: the laptop
+        # binds A2A_HOST=0.0.0.0 and carries A2A_AGENT_NAME=yoga.
+        upstream hermes_yoga {
+            server 192.168.88.97:9900         max_fails=1 fail_timeout=20s;
+            server 100.82.59.106:9900 backup;
+        }
+
         server {
             listen 8080;
 
@@ -81,10 +89,10 @@ data:
 
             # Keep the agent list in sync with the locations below.
             location = /a2a {
-                return 200 '{"hub":"hermes.lag0.com.br","agents":["cluster","desktop","deck"]}\n';
+                return 200 '{"hub":"hermes.lag0.com.br","agents":["cluster","desktop","deck","yoga"]}\n';
             }
             location = /a2a/ {
-                return 200 '{"hub":"hermes.lag0.com.br","agents":["cluster","desktop","deck"]}\n';
+                return 200 '{"hub":"hermes.lag0.com.br","agents":["cluster","desktop","deck","yoga"]}\n';
             }
 
             # Appending an agent = its two `location` lines + the /a2a directory entry.
@@ -111,6 +119,12 @@ data:
             location   /a2a/deck/ {
                 if ($request_uri !~ "^/a2a/deck(/|$)") { return 404 '{"error":"unknown agent"}\n'; }
                 proxy_pass http://hermes_deck/;
+            }
+
+            location = /a2a/yoga  { proxy_pass http://hermes_yoga/; }
+            location   /a2a/yoga/ {
+                if ($request_uri !~ "^/a2a/yoga(/|$)") { return 404 '{"error":"unknown agent"}\n'; }
+                proxy_pass http://hermes_yoga/;
             }
 
             location / {
