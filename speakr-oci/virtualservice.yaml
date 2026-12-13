@@ -14,9 +14,9 @@ spec:
             host: speakr
             port:
               number: 8899
-      # Upload de audio grande fica aberto por muito tempo: sem timeout curto no
-      # meio do caminho.
-      timeout: 0s
+      # Upload de audio grande fica aberto por muito tempo: 1h de teto no meio do
+      # caminho (o default do Istio, 15s, cortaria um envio grande).
+      timeout: 3600s
       headers:
         request:
           set:
