@@ -211,9 +211,17 @@ spec:
       # which only exists inside netbird (MeshGateway proxies it to this Service).
       - name: serve
         image: nousresearch/hermes-agent:v2026.8.19
+        # `dashboard` (headless, --no-open) em vez de `serve`: a imagem s6 reconcilia e sobe
+        # UM gateway supervisionado por container a partir do estado persistido do home
+        # (hermes_cli/container_boot.py), e só reconhece argv[0] == "dashboard" como
+        # "dashboard container". Com `serve`, o container auxiliar subia um SEGUNDO
+        # `hermes gateway run --replace` no mesmo home: ele tomava 9900/8642 e derrubava
+        # o gateway principal (probe :8642 falhava -> liveness matava -> CrashLoopBackOff).
         args:
         - hermes
-        - serve
+        - dashboard
+        - --skip-build
+        - --no-open
         - --host
         - 0.0.0.0
         - --port
