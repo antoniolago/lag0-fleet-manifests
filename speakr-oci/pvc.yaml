@@ -1,0 +1,14 @@
+# Speakr guarda tudo (SQLite + uploads) em /data. O storage do cluster OCI e' o
+# NFS interno (nfs-csi), ja' usado pelos outros servicos do namespace.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: speakr-data
+  namespace: speakr
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: nfs-csi
+  resources:
+    requests:
+      storage: 20Gi

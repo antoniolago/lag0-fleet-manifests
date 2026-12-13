@@ -1,0 +1,66 @@
+# Adaptador que traduz o contrato /asr (WhisperX) que o Speakr fala para o
+# endpoint do Token Plan da Qwen (qwen-audio-3.0-asr-flash, limite de 5 min por
+# request). Codigo: git.lag0.com.br/antoniolago/qwen-asr-shim
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qwen-asr
+  namespace: speakr
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: qwen-asr
+  template:
+    metadata:
+      labels:
+        app: qwen-asr
+    spec:
+      containers:
+        - name: qwen-asr
+          image: harbor.lag0.com.br/library/qwen-asr-shim:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 9000
+              name: http
+          env:
+            - name: QWEN_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: qwen-asr
+                  key: QWEN_API_KEY
+            - name: QWEN_BASE_URL
+              value: https://token-plan.ap-southeast-1.maas.aliyuncs.com
+            - name: QWEN_ASR_MODEL
+              value: qwen-audio-3.0-asr-flash
+            - name: DEFAULT_LANGUAGE
+              value: pt
+            # O modelo aceita no maximo 5 min por request; 240 s deixa margem.
+            - name: MAX_CHUNK_SECONDS
+              value: "240"
+            - name: CHUNK_CONCURRENCY
+              value: "2"
+            - name: QWEN_REQUEST_TIMEOUT
+              value: "600"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 9000
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 9000
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            failureThreshold: 4
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi

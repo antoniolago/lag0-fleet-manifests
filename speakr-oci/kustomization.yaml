@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: speakr
+resources:
+  - namespace.yaml
+  - pvc.yaml
+  - deployment-asr.yaml
+  - service-asr.yaml
+  - deployment.yaml
+  - service.yaml
+  - virtualservice.yaml
+# Segredos (speakr-env, qwen-asr) sao criados no cluster, fora do Git.
