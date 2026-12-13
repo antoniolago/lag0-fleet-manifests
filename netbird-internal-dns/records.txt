@@ -11,7 +11,7 @@ fluxer.lag0.com.br istio-ton.lag0.com.br
 forgejo.lag0.com.br istio-ton.lag0.com.br
 galzolina.lag0.com.br istio-ton.lag0.com.br
 git.lag0.com.br istio-ton.lag0.com.br
-grafana.lag0.com.br istio-oke.lag0.com.br
+grafana.lag0.com.br istio-ton.lag0.com.br
 gw.lag0.com.br istio-ton.lag0.com.br
 ha.lag0.com.br istio-ton.lag0.com.br
 harbor-ton.lag0.com.br istio-ton.lag0.com.br

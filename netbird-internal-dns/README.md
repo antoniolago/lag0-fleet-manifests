@@ -29,16 +29,20 @@ peer --TCP 443--> wt0 --rota istio-vip /32--> casa-router (pod no ton-cluster) -
 - **`nb.lag0.com.br`** continua **público** (`istio-oke` → NLB do OKE). É a URL
   de management que um peer novo usa para se matricular; se ela dependesse da
   rota interna, o peer sem network map não conseguiria nem entrar. Não mover.
-- **`grafana.lag0.com.br`** → `CNAME istio-oke.lag0.com.br`. O Grafana roda no
-  OKE (`monitoring`); o VS no ton-cluster devolve 503.
+- **`grafana.lag0.com.br`** volta para o `istio-ton` (o Grafana roda no
+  ton-cluster, em `kube-prometheus-stack`); o monitoring foi removido do OKE.
+- Hosts que **só** o gateway do OCI serve (`harbor.lag0.com.br`,
+  `speakr.lag0.com.br`) resolvem para `CNAME istio-oke.lag0.com.br`.
+  A regra é automática: `gen-records.sh` lê os dois gateways e manda para
+  `istio-oke` o que não existir no ton.
 - Nomes que apontam para host da LAN (`rd.lag0.com.br` → `192.168.88.194`) não
   são servidos pelo gateway e exigem rota de LAN, não o VIP.
 
 ## Arquivos
 
-- `gen-records.sh` — gera `records.txt` a partir dos VirtualServices do
-  contexto `admin@ton-cluster` (o gateway é a fonte de verdade; não editar o
-  txt à mão).
+- `gen-records.sh` — gera `records.txt` a partir dos VirtualServices dos
+  contextos `admin@ton-cluster` (→ `istio-ton`) e `oci-lag0` (→ `istio-oke`;
+  o gateway é a fonte de verdade; não editar o txt à mão).
 - `records.txt` — estado desejado, um `host cname` por linha.
 - `sync.py` — reconcilia o MikroTik com `records.txt`. **Dry-run por padrão**;
   `--apply` escreve e faz flush do cache DNS do roteador; `--list` mostra o
@@ -85,9 +89,12 @@ túnel de pé voltam a `200` no `.190`.
 
 - **Cache duplo.** MikroTik e Technitium cacheiam. Depois de mexer nos
   registros, `sync.py --apply` já faz `POST /rest/ip/dns/cache/flush` no
-  roteador; o Technitium expira no TTL do registro público (5 min) — flush
-  nele exige sessão de API e reinicia o pod (~2–3 min de DNS fora), então
-  prefira esperar.
+  roteador; o Technitium expira no TTL que aprendeu — medido em **~40 min**
+  quando o valor vinha de registro estático, não dos 5 min do registro
+  público. Flush nele exige sessão de API (`DNS_SERVER_AUTH_STATIC_SESSIONS`)
+  e reinicia o pod (~2–3 min de DNS fora), então só pague esse preço quando o
+  nome antigo já responde 404/503; senão espere o TTL. Depois do flush,
+  `resolvectl flush-caches` no host que já tinha resolvido o nome.
 - **Não usar wildcard `*.lag0.com.br` no MikroTik.** Passaria a capturar
   `harbor`, `nb`, `mail` e o apex, que precisam de resposta pública.
 - **Esses registros não estão no fluxo do Flux.** O MikroTik é configuração

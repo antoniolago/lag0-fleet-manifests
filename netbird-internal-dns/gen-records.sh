@@ -29,10 +29,6 @@ import sys
 SKIP = {
     "nb.lag0.com.br",  # management URL for peer enrollment: stays public
 }
-# Hosts served by both gateways whose internal view must follow the OCI one.
-OVERRIDES = {
-    "grafana.lag0.com.br": "istio-oke.lag0.com.br",
-}
 
 TON = "istio-ton.lag0.com.br"
 OKE = "istio-oke.lag0.com.br"
@@ -54,7 +50,6 @@ oke_hosts = hosts(sys.argv[2]) - SKIP
 records = {host: TON for host in ton_hosts}
 for host in oke_hosts - ton_hosts:
     records[host] = OKE
-records.update({k: v for k, v in OVERRIDES.items() if k in (ton_hosts | oke_hosts)})
 
 for host in sorted(records):
     print(host, records[host])
