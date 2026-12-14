@@ -97,6 +97,8 @@ spec:
               mountPath: /opt/app/client
             - name: app-world
               mountPath: /opt/app/world/canary
+            - name: app-assets
+              mountPath: /opt/app/client/assets
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -110,6 +112,9 @@ spec:
         - name: app-world
           configMap:
             name: idle-app-world
+        - name: app-assets
+          configMap:
+            name: idle-app-assets
 ---
 apiVersion: v1
 kind: Service
