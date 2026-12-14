@@ -110,3 +110,42 @@ para o peer da casa.
 - `kustomization.yaml` (aplicar com `kubectl --context oci-lag0 apply -k mail-oci/`)
 - Segredos vivem fora do repo: `netbird-setup` (setup key com auto_group `mail-edge`),
   `netbird-backup-setup`, `rustfs-creds` e `stalwart-postgres`.
+
+## Filtro Sieve `forward-trust` (banner de remetente no webmail)
+
+O Bulwark decide o banner "Falha na verificação do remetente" **só** pelo header
+`Authentication-Results` que o Stalwart carimba na entrega (função `d2` do bundle):
+`dmarc=fail` ou DKIM/SPF não alinhados com o domínio do `From` ⇒ banner, mesmo quando
+o remetente é legítimo. Forward do hotmail/outlook sempre cai nesse caso: o envelope
+passa a ser do provedor que redireciona, a assinatura DKIM do remetente original quebra
+no hop e o DMARC fica desalinhado — é o comportamento esperado de um redirect, não
+falsificação.
+
+Para os forwards que o dono faz para si mesmo, a conta `antonio@lag0.com.br` (id `b`)
+tem um `SieveScript` ativo (`forward-trust`) que **descarta o `Authentication-Results`**
+apenas quando o envelope vem de um dos endereços de forward **e** a mensagem traz o hop
+`outbound.protection.outlook.com` no `Received`:
+
+```
+require ["editheader", "envelope"];
+
+if allof(
+    anyof(
+        envelope :is "from" "antonio.lago.eu@hotmail.com",
+        envelope :is "from" "antonio.clago@outlook.com"
+    ),
+    header :contains "Received" "outbound.protection.outlook.com"
+) {
+    deleteheader "Authentication-Results";
+}
+```
+
+- O `X-Spam-Result` **fica**: scoring, spam e política continuam valendo; some só o
+  veredito de remetente que o webmail usa para o banner.
+- Mensagens já entregues mantêm o banner (o header está gravado no blob). Só as novas.
+- Vive no DataStore, **não** no GitOps. Recriar: modo recovery (`STALWART_RECOVERY_MODE=1`
+  + `STALWART_RECOVERY_ADMIN`), port-forward `svc/stalwart 8080`, `POST /jmap/upload/b`
+  com o corpo e `SieveScript/set` (`accountId: b`, `isActive: true`, `blobId`) — o
+  campo `content` é rejeitado, o script entra como blob.
+- Desligar sem perder o texto: `SieveScript/set` com `isActive: false` no id do script.
+- Novos forwards: acrescente o endereço no `anyof`.
