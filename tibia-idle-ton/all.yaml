@@ -42,25 +42,33 @@ spec:
       containers:
         - name: server
           image: git.lag0.com.br/antoniolago/tibia-idle:0.4.3
+          command: ["sh", "-c"]
+          args:
+            - "cd /opt/app && PYTHONPATH=/opt/app exec python -m uvicorn server.console:app --host 0.0.0.0 --port 8000"
           envFrom:
-            # somente-leitura no MariaDB do ot-server-1 (criado via kubectl, não no git)
             - secretRef:
                 name: tibia-idle-ot-ro
                 optional: true
-            # escrita restrita à fila idle_claims (tibia_rw; sem grant em players)
             - secretRef:
                 name: tibia-idle-ot-rw
+                optional: true
+            - secretRef:
+                name: tibia-idle-ot-web
                 optional: true
           ports:
             - containerPort: 8000
               name: http
           env:
-            # versão declarada pelo deploy — o /meta e o rodapé do cliente leem isto
-            # (ficou hardcoded 0.1.0 no código até aqui)
             - name: TIBIA_VERSION
-              value: "0.4.3"
+              value: "1.0.0"
             - name: TIBIA_DB
               value: /data/tibia.sqlite3
+            - name: OT_HOST
+              value: "192.168.88.192"
+            - name: OT_GAME_PORT
+              value: "7172"
+            - name: OT_IDLE_PORT
+              value: "7174"
           readinessProbe:
             httpGet:
               path: /healthz
@@ -83,10 +91,25 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: app-py
+              mountPath: /opt/app/server
+            - name: app-client
+              mountPath: /opt/app/client
+            - name: app-world
+              mountPath: /opt/app/world/canary
       volumes:
         - name: data
           persistentVolumeClaim:
             claimName: tibia-idle-data
+        - name: app-py
+          configMap:
+            name: idle-app-py
+        - name: app-client
+          configMap:
+            name: idle-app-client
+        - name: app-world
+          configMap:
+            name: idle-app-world
 ---
 apiVersion: v1
 kind: Service
