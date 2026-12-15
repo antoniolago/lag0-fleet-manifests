@@ -11,10 +11,18 @@ spec:
     - istio-system/lag0-gateway
   http:
     # Compat shim for integrations still on Pocket ID v2 admin paths
-    # (netbird management 0.85.x calls /api/users; fixed upstream only when
-    # netbird adopts v3). v3 moved admin endpoints under /api/admin/.
-    # Only /api/users* is rewritten: sign-in endpoints (/api/oidc/*) are
-    # unchanged in v3 and must NOT be touched.
+    # (netbird management 0.85.x calls GET/POST /api/users; fixed upstream
+    # only when netbird adopts v3). v3 moved ADMIN endpoints under
+    # /api/admin/, but SELF endpoints stayed: /api/users/me* MUST pass
+    # through untouched or the login page 500s and loops (me -> uuid route).
+    - match:
+        - uri:
+            prefix: /api/users/me
+      route:
+        - destination:
+            host: pocket-id
+            port:
+              number: 80
     - match:
         - uri:
             prefix: /api/users
