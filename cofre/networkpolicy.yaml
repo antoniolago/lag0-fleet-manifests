@@ -1,0 +1,30 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cofre-ingress
+  namespace: cofre
+spec:
+  # Default-deny ingress in the namespace, then allow only:
+  #  - the Istio gateway -> masterless proxy (8484)
+  #  - the masterless proxy -> bundled Vaultwarden (80)
+  # Egress stays open (Vaultwarden needs Postgres, SMTP, Pocket ID and the
+  # proxy needs Vaultwarden/Postgres); tighten in a follow-up with explicit
+  # egress allowlists once the CNI enforces policy.
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-system
+      ports:
+        - protocol: TCP
+          port: 8484
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: proxy
+      ports:
+        - protocol: TCP
+          port: 80
