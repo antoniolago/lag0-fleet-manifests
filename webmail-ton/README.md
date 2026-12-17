@@ -53,6 +53,28 @@ obrigatórias, e nenhuma das duas aparece como erro no webmail (só `401` no `/j
 - `x:Account.externalId` = `sub` do usuário no Pocket ID, que é por onde o Stalwart liga
   o token à conta.
 
+## Tempo de sessão
+
+O Bulwark não guarda limite de sessão ativo: `policy.json` (limites de inatividade
+`idleMinutes` e máximo `maxHours`, em **Admin > Organisation > Security**) não existe —
+`/app/data/admin` só tem `admin.json` com o hash da senha do console.
+
+Quem manda no tempo de login é o **client `webmail` no Pocket ID** (token lifetimes,
+1 min a 365 dias, valem para tokens emitidos depois de salvar):
+
+| campo (client) | valor atual | efeito |
+|---|---|---|
+| `accessTokenDurationMinutes` | **10080** (7 dias) | validade do JWT que o browser manda no JMAP |
+| `refreshTokenDurationMinutes` | **129600** (90 dias) | inatividade máxima entre refreshes (cada refresh reinicia) |
+
+O default do Pocket ID é 60 min / 30 dias — com 60 min o Bulwark tinha de renovar todo
+o tempo, e uma renovação que falha (`Token refresh failed {"status":400,"error":"invalid_grant"}`,
+visto no log do pod) derruba a sessão. Os campos mudam via
+`PUT /api/admin/clients/22072015-e7e1-4433-bae7-68fb6e4b5091` (reenvie o objeto inteiro,
+inclusive `callbackURLs`, `isGroupRestricted` e `launchURL`; depois refaça o
+`PUT …/allowed-user-groups`, que o PUT zera). Confirme por um `/authorize` + `/api/oidc/token`
+com PKCE: `expires_in` tem de voltar ~604800.
+
 ## DNS
 
 `webmail.lag0.com.br` → CNAME `cf.lag0.com.br` (proxied), o mesmo padrão dos outros apps
