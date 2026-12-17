@@ -144,6 +144,17 @@ spec:
   http:
     - match:
         - uri:
+            prefix: /web
+      name: cliente-web
+      rewrite:
+        uri: /
+      route:
+        - destination:
+            host: otclient-web
+            port:
+              number: 80
+    - match:
+        - uri:
             prefix: /
       route:
         - destination:
