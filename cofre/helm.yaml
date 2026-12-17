@@ -27,7 +27,7 @@ spec:
 
     image:
       repository: ghcr.io/antoniolago/vaultwarden-masterless
-      tag: "0.9.0"
+      tag: "0.9.1"
 
     # Vaultwarden's own database, read by the proxy for /vwml/remember-hint
     # (SSO_EMAIL_HINT): it only answers the account email for a device that
@@ -79,10 +79,22 @@ spec:
         enabled: true
         storageClass: "large-storage"
         size: 1Gi
+      # SMTP_PASSWORD comes from cofre-smtp (envFrom); the rest is plain config.
+      extraEnvFrom:
+        - secretRef:
+            name: cofre-smtp
       extraEnv:
         SSO_ALLOW_UNKNOWN_EMAIL_VERIFICATION: "true"
         # SSO_ONLY=true: the Pocket ID account is provisioned on first SSO login.
         SSO_SIGNUPS_ALLOWED: "true"
+        # Sending via Stalwart (mail.lag0.com.br), authenticated as the internal
+        # notify-domain account (app password; see cofre-smtp).
+        SMTP_HOST: "mail.lag0.com.br"
+        SMTP_PORT: "587"
+        SMTP_SECURITY: "starttls"
+        SMTP_FROM: "cofre@notify.lag0.com.br"
+        SMTP_FROM_NAME: "Cofre"
+        SMTP_USERNAME: "cofre@notify.lag0.com.br"
       databaseUrl:
         existingSecret: "cofre-db"
         key: "DATABASE_URL"
