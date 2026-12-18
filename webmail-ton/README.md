@@ -75,6 +75,17 @@ inclusive `callbackURLs`, `isGroupRestricted` e `launchURL`; depois refaça o
 `PUT …/allowed-user-groups`, que o PUT zera). Confirme por um `/authorize` + `/api/oidc/token`
 com PKCE: `expires_in` tem de voltar ~604800.
 
+⚠️ **Sem `offline_access` no escopo, o grant morre com a sessão do Pocket ID.** O
+`sessionDuration` do IdP está em **60 min** (`/api/admin/application-configuration`), e o
+Pocket ID v3 revoga os grants de uma sessão encerrada (`EndBrowserSession`/`validateGrantSession`)
+**a menos que tenham pedido `offline_access`** — o refresh volta `invalid_grant` ("The session
+the grant was issued in has ended"), o `access_token` some do banco e o Stalwart passa a
+receber 401 do `userinfo`. Resultado: logout a cada ~1h, independente das lifetimes acima.
+Por isso o `OAUTH_SCOPES` do deployment inclui `offline_access`. Depois de mudar o env, é
+preciso **um login novo** (o grant antigo continua sem offline e morre igual); confirme em
+`oauth2_sessions` que o `requested_scope`/`granted_scope` do `webmail` traz `offline_access`.
+Não é preciso mexer no `sessionDuration` (afetaria todos os apps do IdP).
+
 ## DNS
 
 `webmail.lag0.com.br` → CNAME `cf.lag0.com.br` (proxied), o mesmo padrão dos outros apps

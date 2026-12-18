@@ -39,7 +39,11 @@ spec:
             - { name: OAUTH_ISSUER_URL, value: "https://id.lag0.com.br" }
             - { name: OAUTH_RESOURCE, value: "https://mail.lag0.com.br" }
             - { name: OAUTH_ALLOW_PRIVATE_ENDPOINTS, value: "true" }
-            - { name: OAUTH_SCOPES, value: "openid profile email mail" }
+            # offline_access: sem ele o Pocket ID amarra o grant à sessão do IdP
+            # (sessionDuration=60) e revoga tudo (+ refresh invalid_grant) quando
+            # essa sessão expira — deslogue a cada ~1h por mais longa que seja
+            # a lifetime do token.
+            - { name: OAUTH_SCOPES, value: "openid profile email mail offline_access" }
             - { name: SESSION_SECRET, valueFrom: { secretKeyRef: { name: bulwark-env, key: session-secret } } }
             - { name: ADMIN_PASSWORD, valueFrom: { secretKeyRef: { name: bulwark-env, key: admin-password } } }
           # probe tolerante: Next.js leva ~8s no boot e o /api/health fica lento
