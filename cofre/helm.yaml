@@ -7,7 +7,7 @@ spec:
   interval: 12h
   url: oci://ghcr.io/antoniolago/charts/vaultwarden-masterless
   ref:
-    semver: ">=0.9.0"
+    semver: ">=0.9.2"
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -27,7 +27,7 @@ spec:
 
     image:
       repository: ghcr.io/antoniolago/vaultwarden-masterless
-      tag: "0.9.1"
+      tag: "0.9.2"
 
     # Vaultwarden's own database, read by the proxy for /vwml/remember-hint
     # (SSO_EMAIL_HINT): it only answers the account email for a device that
