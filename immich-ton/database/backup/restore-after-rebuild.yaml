@@ -73,7 +73,7 @@ spec:
               mountPath: /shared
       containers:
         - name: restore-database
-          image: tensorchord/cloudnative-vectorchord:16.9-0.4.3
+          image: postgres:19
           env:
             - name: DB_HOST
               value: "immich-db.immich.svc.cluster.local"

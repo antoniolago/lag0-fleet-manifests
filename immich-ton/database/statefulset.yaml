@@ -44,12 +44,9 @@ spec:
         - sh
         - -c
         - |
-          chown 26:999 /var/lib/postgresql/data
+          chown -R 999:999 /var/lib/postgresql/data
           chmod 700 /var/lib/postgresql/data
-          # Pre-configure vchord as shared_preload_library
-          cat >> /var/lib/postgresql/data/postgresql.conf << 'EOF'
-          shared_preload_libraries = 'vchord'
-          EOF
+          sed -i '/^shared_preload_libraries/d' /var/lib/postgresql/data/postgresql.conf
         securityContext:
           runAsUser: 0
         volumeMounts:
@@ -57,7 +54,7 @@ spec:
           mountPath: /var/lib/postgresql/data
       containers:
       - name: postgres
-        image: tensorchord/cloudnative-vectorchord:16.9-0.4.3
+        image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade
         env:
         - name: POSTGRES_USER
           value: immich
@@ -68,6 +65,8 @@ spec:
               key: password
         - name: POSTGRES_DB
           value: immich
+        - name: IGNORE_DATABASE_FSTYPE
+          value: "true"
         ports:
         - containerPort: 5432
         volumeMounts:

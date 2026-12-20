@@ -10,7 +10,7 @@ spec:
         spec:
           initContainers:
             - name: pg-dump
-              image: postgres:16-alpine
+              image: postgres:19-alpine
               env:
                 - name: DB_HOST
                   value: "immich-db.immich.svc.cluster.local"
