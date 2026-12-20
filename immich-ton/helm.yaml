@@ -27,6 +27,12 @@ spec:
     - kind: Secret
       name: immich-secrets-ton
   values:
+    controllers:
+      main:
+        containers:
+          main:
+            image:
+              tag: v4.0.0
     # O worker-0 roda 50 pods em 8 GiB, com requests de memoria em 99% da
     # capacidade: o kubelet executa o probe com timeout de 1s e mata o
     # container quando o no esta sufocado (page cache sendo re-lido do disco,
