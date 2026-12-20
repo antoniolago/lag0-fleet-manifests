@@ -57,7 +57,7 @@ spec:
         image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade
         env:
         - name: POSTGRES_USER
-          value: immich
+          value: postgres
         - name: POSTGRES_PASSWORD
           valueFrom:
             secretKeyRef:
