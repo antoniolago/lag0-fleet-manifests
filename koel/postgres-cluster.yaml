@@ -1,0 +1,28 @@
+---
+# Koel nao roda com SQLite em PVC NFS (lock/WAL), entao o banco e' PostgreSQL
+# gerenciado pelo operador CNPG, no mesmo padrao do outline/authelia.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: koel-pg
+  namespace: koel
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.6
+  storage:
+    size: 5Gi
+    storageClassName: large-storage
+  bootstrap:
+    initdb:
+      database: koel
+      owner: koel
+      # chaves: username / password (obrigatorias pelo CNPG)
+      secret:
+        name: koel-pg-credentials
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi

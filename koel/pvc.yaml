@@ -1,0 +1,43 @@
+---
+# Capas/avatares enviados pela UI.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: koel-images-pvc
+  namespace: koel
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: large-storage
+  resources:
+    requests:
+      storage: 5Gi
+---
+# Indices de busca (Scout) — regeneraveis, mas evita reindexar a cada restart.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: koel-search-indexes-pvc
+  namespace: koel
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: large-storage
+  resources:
+    requests:
+      storage: 2Gi
+---
+# Biblioteca de musica (MEDIA_PATH=/music). RWX para permitir montar a mesma
+# biblioteca em pod de copia/sincronizacao sem derrubar o Koel.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: koel-music-pvc
+  namespace: koel
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: large-storage
+  resources:
+    requests:
+      storage: 50Gi

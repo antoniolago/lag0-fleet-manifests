@@ -1,0 +1,21 @@
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: koel
+  namespace: koel
+spec:
+  hosts:
+    - koel.lag0.com.br
+  gateways:
+    - istio-system/lag0-gateway
+  http:
+    - route:
+        - destination:
+            host: koel
+            port:
+              number: 80
+      headers:
+        request:
+          set:
+            X-Forwarded-Proto: https

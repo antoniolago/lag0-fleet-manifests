@@ -1,0 +1,151 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: koel
+  namespace: koel
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: koel
+  template:
+    metadata:
+      labels:
+        app: koel
+    spec:
+      # O PVC NFS nasce root:root 755 e o container roda como www-data (33).
+      # Sem o chown, o Koel nao escreve capas/indices nem le a biblioteca.
+      initContainers:
+        - name: fix-permissions
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - >-
+              chown -R 33:33 /music
+              /var/www/html/storage/app/public/images
+              /var/www/html/storage/search-indexes
+          volumeMounts:
+            - name: music
+              mountPath: /music
+            - name: images
+              mountPath: /var/www/html/storage/app/public/images
+            - name: search-indexes
+              mountPath: /var/www/html/storage/search-indexes
+      containers:
+        - name: koel
+          # Pinado: a tag latest e' rolling.
+          image: phanan/koel:10.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          env:
+            - name: APP_NAME
+              value: Koel
+            - name: APP_ENV
+              value: production
+            - name: APP_DEBUG
+              value: "false"
+            - name: APP_URL
+              value: https://koel.lag0.com.br
+            - name: APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: koel-env
+                  key: APP_KEY
+            # TLS termina no Cloudflare + Istio; o pod so' ve' HTTP.
+            - name: FORCE_HTTPS
+              value: "true"
+            - name: DB_CONNECTION
+              value: pgsql
+            - name: DB_HOST
+              value: koel-pg-rw.koel.svc.cluster.local
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_DATABASE
+              value: koel
+            - name: DB_USERNAME
+              value: koel
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: koel-pg-credentials
+                  key: password
+            - name: STORAGE_DRIVER
+              value: local
+            - name: MEDIA_PATH
+              value: /music
+            - name: CACHE_DRIVER
+              value: file
+            - name: SESSION_DRIVER
+              value: file
+            - name: QUEUE_CONNECTION
+              value: sync
+            # Sem SMTP configurado (nao existe convite/recuperacao por e-mail aqui).
+            - name: MAIL_MAILER
+              value: log
+            # -- SSO (Pocket ID) --
+            # Fica configurado desde ja': o botao "Pocket ID" na tela de login so'
+            # aparece com licenca Koel Plus ativa (SSO e' feature paga — RequiresPlus).
+            - name: SSO_OIDC_ISSUER
+              value: https://id.lag0.com.br
+            - name: SSO_OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: koel-env
+                  key: SSO_OIDC_CLIENT_ID
+            - name: SSO_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: koel-env
+                  key: SSO_OIDC_CLIENT_SECRET
+            - name: SSO_OIDC_BUTTON_LABEL
+              value: Pocket ID
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /sw.js
+              port: http
+            periodSeconds: 60
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 150m
+              memory: 256Mi
+              ephemeral-storage: 500Mi
+            limits:
+              cpu: 1
+              memory: 1Gi
+              ephemeral-storage: 1Gi
+          volumeMounts:
+            - name: images
+              mountPath: /var/www/html/storage/app/public/images
+            - name: search-indexes
+              mountPath: /var/www/html/storage/search-indexes
+            - name: music
+              mountPath: /music
+      volumes:
+        - name: images
+          persistentVolumeClaim:
+            claimName: koel-images-pvc
+        - name: search-indexes
+          persistentVolumeClaim:
+            claimName: koel-search-indexes-pvc
+        - name: music
+          persistentVolumeClaim:
+            claimName: koel-music-pvc
