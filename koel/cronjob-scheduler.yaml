@@ -1,0 +1,95 @@
+---
+# O container do Koel nao roda daemon cron, entao o "scheduler" que o app
+# instala no boot morre com o pod. Este CronJob chama `schedule:run`, que e'
+# o que o crontab chamaria: scan/prune diarios da biblioteca e limpezas.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: koel-scheduler
+  namespace: koel
+spec:
+  schedule: "17 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsUser: 33
+            runAsGroup: 33
+            fsGroup: 33
+          containers:
+            - name: scheduler
+              image: phanan/koel:10.0.0
+              imagePullPolicy: IfNotPresent
+              command: ["php", "artisan", "schedule:run"]
+              env:
+                - name: APP_NAME
+                  value: Koel
+                - name: APP_ENV
+                  value: production
+                - name: APP_DEBUG
+                  value: "false"
+                - name: APP_URL
+                  value: https://koel.lag0.com.br
+                - name: APP_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: koel-env
+                      key: APP_KEY
+                - name: DB_CONNECTION
+                  value: pgsql
+                - name: DB_HOST
+                  value: koel-pg-rw.koel.svc.cluster.local
+                - name: DB_PORT
+                  value: "5432"
+                - name: DB_DATABASE
+                  value: koel
+                - name: DB_USERNAME
+                  value: koel
+                - name: DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: koel-pg-credentials
+                      key: password
+                - name: STORAGE_DRIVER
+                  value: local
+                - name: MEDIA_PATH
+                  value: /music
+                - name: CACHE_DRIVER
+                  value: file
+                - name: SESSION_DRIVER
+                  value: file
+                - name: QUEUE_CONNECTION
+                  value: sync
+                - name: MAIL_MAILER
+                  value: log
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: 1
+                  memory: 1Gi
+              volumeMounts:
+                - name: images
+                  mountPath: /var/www/html/storage/app/public/images
+                - name: search-indexes
+                  mountPath: /var/www/html/storage/search-indexes
+                - name: music
+                  mountPath: /music
+          volumes:
+            - name: images
+              persistentVolumeClaim:
+                claimName: koel-images-pvc
+            - name: search-indexes
+              persistentVolumeClaim:
+                claimName: koel-search-indexes-pvc
+            - name: music
+              persistentVolumeClaim:
+                claimName: koel-music-pvc
