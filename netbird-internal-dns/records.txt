@@ -3,6 +3,7 @@
 apps.lag0.com.br istio-ton.lag0.com.br
 aurral.lag0.com.br istio-ton.lag0.com.br
 auth.lag0.com.br istio-ton.lag0.com.br
+cofre.lag0.com.br istio-ton.lag0.com.br
 companion.lag0.com.br istio-ton.lag0.com.br
 cs-files.lag0.com.br istio-ton.lag0.com.br
 dns.lag0.com.br istio-ton.lag0.com.br
@@ -22,7 +23,9 @@ hermes.lag0.com.br istio-ton.lag0.com.br
 id.lag0.com.br istio-ton.lag0.com.br
 immich-ts.lag0.com.br istio-ton.lag0.com.br
 immich.lag0.com.br istio-ton.lag0.com.br
+jogo.lag0.com.br istio-ton.lag0.com.br
 kavita.lag0.com.br istio-ton.lag0.com.br
+koel.lag0.com.br istio-ton.lag0.com.br
 kuma-snp.lag0.com.br istio-ton.lag0.com.br
 kuma.lag0.com.br istio-ton.lag0.com.br
 lidarr.lag0.com.br istio-ton.lag0.com.br
@@ -51,6 +54,7 @@ speakr.lag0.com.br istio-oke.lag0.com.br
 ssl-ldap.lag0.com.br istio-ton.lag0.com.br
 tabs.lag0.com.br istio-ton.lag0.com.br
 tibia.lag0.com.br istio-ton.lag0.com.br
+tonidlia.lag0.com.br istio-ton.lag0.com.br
 vaultwarden-masterless-demo-kc.lag0.com.br istio-ton.lag0.com.br
 vaultwarden-masterless-demo.lag0.com.br istio-ton.lag0.com.br
 vks.lag0.com.br istio-ton.lag0.com.br
