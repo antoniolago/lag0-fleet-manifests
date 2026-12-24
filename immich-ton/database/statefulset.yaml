@@ -46,7 +46,14 @@ spec:
         - |
           chown -R 999:999 /var/lib/postgresql/data
           chmod 700 /var/lib/postgresql/data
-          sed -i '/^shared_preload_libraries/d' /var/lib/postgresql/data/postgresql.conf
+          # O pg_upgrade da imagem -upgrade mudou o PGDATA para
+          # /var/lib/postgresql/data/19 (aqui o PVC esta montado em
+          # /var/lib/postgresql/data, entao o entrypoint usa data/$PG_MAJOR):
+          # nao existe mais postgresql.conf na raiz do PVC. O conf ativo
+          # (/etc/postgresql/postgresql.conf) e gerado pelo template da propria
+          # imagem, ja com vchord preloadado; aqui so limpamos o postmaster.pid
+          # obsoleto de um pod morto (o postgres so sobe depois deste init).
+          rm -f /var/lib/postgresql/data/19/postmaster.pid
         securityContext:
           runAsUser: 0
         volumeMounts:
