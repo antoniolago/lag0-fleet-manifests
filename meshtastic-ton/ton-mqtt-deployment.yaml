@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ton-mqtt
+  namespace: meshtastic
+  labels:
+    app: ton-mqtt
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ton-mqtt
+  template:
+    metadata:
+      labels:
+        app: ton-mqtt
+      annotations:
+        descheduler.alpha.kubernetes.io/evict: "false"
+    spec:
+      containers:
+      - name: mosquitto
+        image: docker.io/library/eclipse-mosquitto:2.0.23
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: mqtt
+          containerPort: 1883
+        volumeMounts:
+        - name: config
+          mountPath: /mosquitto/config/mosquitto.conf
+          subPath: mosquitto.conf
+          readOnly: true
+        - name: auth
+          mountPath: /mosquitto/auth/passwd
+          subPath: passwd
+          readOnly: true
+        readinessProbe:
+          tcpSocket:
+            port: 1883
+          initialDelaySeconds: 5
+          periodSeconds: 15
+        livenessProbe:
+          tcpSocket:
+            port: 1883
+          initialDelaySeconds: 15
+          periodSeconds: 30
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+      volumes:
+      - name: config
+        configMap:
+          name: ton-mqtt-config
+      - name: auth
+        secret:
+          secretName: ton-mqtt-auth
+          items:
+          - key: passwd
+            path: passwd

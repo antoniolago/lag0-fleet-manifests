@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ton-mqtt-config
+  namespace: meshtastic
+data:
+  mosquitto.conf: |
+    # ton-mqtt — broker local do canal privado `ton` + ponte de saida pro MeshBrasil.
+    # O trafego do canal `ton` (meshdev/2/e/ton/...) nunca sai deste broker.
+    persistence false
+    log_type error
+    log_type warning
+    log_type notice
+    log_dest stdout
+    allow_anonymous false
+    password_file /mosquitto/auth/passwd
+    listener 1883 0.0.0.0
+
+    # Ponte de saida: somente o LongFast publico e os map reports vao pro MeshBrasil.
+    connection meshbrasil
+    address mqtt.meshbrasil.com:1883
+    remote_username meshdev
+    remote_password large4cats
+    remote_clientid ton-mqtt-bridge
+    local_clientid ton-mqtt
+    topic meshdev/2/e/LongFast/# out 0
+    topic meshdev/2/map/# out 0
+    try_private false
+    notifications false
+    start_type automatic
+    restart_timeout 10

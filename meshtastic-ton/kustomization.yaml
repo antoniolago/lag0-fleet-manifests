@@ -8,3 +8,6 @@ resources:
 - bridge-service.yaml
 - bridge-deployment.yaml
 - virtualservice.yaml
+- ton-mqtt-configmap.yaml
+- ton-mqtt-deployment.yaml
+- ton-mqtt-service.yaml
