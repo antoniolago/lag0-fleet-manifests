@@ -35,6 +35,16 @@ spec:
           value: "1"
         - name: COOKIE_SECURE
           value: "true"
+        # Sessao sem rolling: com rolling=true toda resposta reemite o cookie,
+        # entao qualquer outra aba/requisicao em voo sobrescreve o sid novo
+        # criado no /api/auth/oidc/login e o callback volta com sessao sem
+        # oidcState ("Invalid session state"). Sem rolling o cookie so e
+        # emitido quando a sessao muda. Compensamos a validade maior (30d),
+        # ja que a expiracao deixa de ser deslizante.
+        - name: SESSION_ROLLING
+          value: "false"
+        - name: SESSION_MAX_AGE
+          value: "2592000000"
         - name: ALLOWED_ORIGINS
           value: "https://mesh.lag0.com.br"
         - name: MESHTASTIC_NODE_IP
